@@ -5,6 +5,7 @@ using RestDraft.Application.Exchange;
 using RestDraft.Application.Requests;
 using RestDraft.Application.Settings;
 using RestDraft.Application.Workspaces;
+using RestDraft.Domain.Auth;
 using RestDraft.Domain.Collections;
 using RestDraft.Infrastructure;
 using RestDraft.Infrastructure.Exchange.OpenApi;
@@ -85,26 +86,11 @@ public class ImportSpecificationAndSendTests
     [Test]
     public async Task AnImportedRequestReachesTheServer()
     {
-        var path = Path.Combine(_folder, "shop.yaml");
-        await File.WriteAllTextAsync(path, Specification);
-        var format = new OpenApiFormat(new IdGenerator(), NullLogger<OpenApiFormat>.Instance);
-        var files = new LocalFileReader(NullLogger<LocalFileReader>.Instance);
-        var import = new ImportService(_workspace, files, new CollectionTextReader([format]));
-        var read = await import.ReadAsync(path, CancellationToken.None);
-        Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
-        var proposed = BaseUrlResolver.Resolve(read.Value!.BaseUrl!, null);
-        var baseUrl = proposed.Replace(BaseUrlResolver.BaseUrlVariable, _server.BaseAddress.ToString().TrimEnd('/'), StringComparison.Ordinal);
-        var document = read.Value.WithBaseUrl(baseUrl);
+        var document = await ReadSpecificationAsync();
 
-        var imported = await import.ApplyAsync(
-            document,
-            ImportTarget.NewCollection("Shop"),
-            false,
-            new HashSet<Guid> { document.Collection.Id },
-            CancellationToken.None);
+        await ImportAsync(document, ImportTarget.NewCollection("Shop"), includeAuthentication: true);
 
-        Assert.That(imported.IsSuccess, Is.True, imported.Error?.Message);
-        var stored = (await NewRepository().LoadAsync(CancellationToken.None)).Value!.Single();
+        var stored = await LoadSingleCollectionAsync();
         var echo = await SendAsync(stored.Root.Folders.Single().Requests.Single());
         Assert.That(echo.Split('\n', 4), Is.EqualTo(new[]
         {
@@ -113,6 +99,55 @@ public class ImportSpecificationAndSendTests
             "application/json",
             "{\n  \"name\": \"Lamp\",\n  \"price\": 1.50\n}",
         }));
+    }
+
+    [Test]
+    public async Task ARequestImportedIntoANewFolderWithoutAuthenticationIsSentWithoutIt()
+    {
+        await ImportAsync(await ReadSpecificationAsync(), ImportTarget.NewCollection("Shop"), includeAuthentication: true);
+        var first = await LoadSingleCollectionAsync();
+        var target = ImportTarget.Existing(first.Id, new NewImportFolder("Open"));
+
+        await ImportAsync(await ReadSpecificationAsync(), target, includeAuthentication: false);
+
+        var stored = await LoadSingleCollectionAsync();
+        var folder = stored.Root.Folders.Single(child => child.Name == "Open");
+        var request = folder.Folders.Single().Requests.Single();
+        var echo = await SendAsync(request);
+        Assert.That(request.Auth, Is.InstanceOf<NoAuth>());
+        Assert.That(echo.Split('\n', 4)[1], Is.Empty);
+        Assert.That(stored.Root.Folders.Single(child => child.Name == "items").Requests.Single().Auth, Is.InstanceOf<BasicAuth>());
+    }
+
+    // The specification as the import dialog hands it on: with the address of the test server in front of every URL.
+    private async Task<ExchangeDocument> ReadSpecificationAsync()
+    {
+        var path = Path.Combine(_folder, "shop.yaml");
+        await File.WriteAllTextAsync(path, Specification);
+        var read = await CreateImport().ReadAsync(path, CancellationToken.None);
+        Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
+        var proposed = BaseUrlResolver.Resolve(read.Value!.BaseUrl!, null);
+        var baseUrl = proposed.Replace(BaseUrlResolver.BaseUrlVariable, _server.BaseAddress.ToString().TrimEnd('/'), StringComparison.Ordinal);
+        return read.Value.WithBaseUrl(baseUrl);
+    }
+
+    private async Task ImportAsync(ExchangeDocument document, ImportTarget target, bool includeAuthentication)
+    {
+        var options = new ImportOptions(target, new HashSet<Guid> { document.Collection.Id }, IncludeAuthentication: includeAuthentication);
+        var imported = await CreateImport().ApplyAsync(document, options, CancellationToken.None);
+        Assert.That(imported.IsSuccess, Is.True, imported.Error?.Message);
+    }
+
+    private ImportService CreateImport()
+    {
+        var format = new OpenApiFormat(new IdGenerator(), NullLogger<OpenApiFormat>.Instance);
+        var files = new LocalFileReader(NullLogger<LocalFileReader>.Instance);
+        return new ImportService(_workspace, files, new CollectionTextReader([format]));
+    }
+
+    private async Task<Collection> LoadSingleCollectionAsync()
+    {
+        return (await NewRepository().LoadAsync(CancellationToken.None)).Value!.Single();
     }
 
     private async Task<string> SendAsync(RequestDefinition definition)

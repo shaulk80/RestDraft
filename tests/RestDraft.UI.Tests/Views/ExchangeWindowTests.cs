@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using RestDraft.Application.Exchange;
+using RestDraft.Domain.Auth;
 using RestDraft.Domain.Collections;
 using RestDraft.UI.Services;
 using RestDraft.UI.ViewModels;
@@ -93,8 +94,8 @@ public class ExchangeWindowTests
         Click(window, "Import");
 
         var request = await result;
-        Assert.That(request?.Target.IsNewCollection, Is.True);
-        Assert.That(request?.TickedIds, Does.Contain(_login.Id));
+        Assert.That(request?.Options.Target.IsNewCollection, Is.True);
+        Assert.That(request?.Options.TickedIds, Does.Contain(_login.Id));
     }
 
     [AvaloniaTest]
@@ -153,6 +154,122 @@ public class ExchangeWindowTests
 
         Assert.That(enabledWhenEmpty, Is.False);
         Assert.That((await result)?.BaseUrl, Is.EqualTo("http://localhost:5000"));
+    }
+
+    [AvaloniaTest]
+    [TestCase(null, false)]
+    [TestCase("/api", true)]
+    public void TheImportWindowOffersAuthenticationOnlyForASpecification(string? declared, bool isShown)
+    {
+        var window = new ImportPreviewWindow { DataContext = CreatePreview(declared) };
+
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(FindCheckBox(window, "Add authentication from the specification").IsEffectivelyVisible, Is.EqualTo(isShown));
+        window.Close();
+    }
+
+    [AvaloniaTest]
+    public async Task UncheckingAuthenticationImportsWithoutIt()
+    {
+        _login = _login with { Auth = new BearerAuth("{{token}}") };
+        _shop = _shop with { Root = FolderTree.MapRequests(_shop.Root, _ => _login) };
+        var window = new ImportPreviewWindow { DataContext = CreatePreview("/api") };
+        var result = ShowAsDialog<ImportRequest?>(window);
+        var checkBox = FindCheckBox(window, "Add authentication from the specification");
+        var wasChecked = checkBox.IsChecked;
+
+        checkBox.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Click(window, "Import");
+
+        Assert.That(wasChecked, Is.True);
+        Assert.That((await result)?.Options.IncludeAuthentication, Is.False);
+    }
+
+    [AvaloniaTest]
+    public void TheFolderChoicesAreShownOnlyForAnExistingCollection()
+    {
+        var window = new ImportPreviewWindow { DataContext = CreatePreviewWithTargets() };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var shownAtFirst = FindRadioButton(window, "New folder").IsEffectivelyVisible;
+
+        FindRadioButton(window, "Existing collection").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(shownAtFirst, Is.False);
+        Assert.That(FindRadioButton(window, "New folder").IsEffectivelyVisible, Is.True);
+        Assert.That(FindRadioButton(window, "Collection root").IsChecked, Is.True);
+        Assert.That(AccessibleNameChecker.FindUnnamed(window), Is.Empty);
+        window.Close();
+    }
+
+    [AvaloniaTest]
+    public async Task ANewFolderTypedInTheWindowIsImported()
+    {
+        var window = new ImportPreviewWindow { DataContext = CreatePreviewWithTargets() };
+        var result = ShowAsDialog<ImportRequest?>(window);
+        FindRadioButton(window, "Existing collection").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+
+        FindRadioButton(window, "New folder").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        NamedBox(window, "Name of the new folder").Text = "Imported";
+        Dispatcher.UIThread.RunJobs();
+        var rootStillChecked = FindRadioButton(window, "Collection root").IsChecked;
+        Click(window, "Import");
+
+        Assert.That(rootStillChecked, Is.False);
+        Assert.That((await result)?.Options.Target.Folder, Is.EqualTo(new NewImportFolder("Imported")));
+    }
+
+    [AvaloniaTest]
+    public async Task AFolderPickedInTheWindowIsImportedAndTheListFollowsTheCollection()
+    {
+        var window = new ImportPreviewWindow { DataContext = CreatePreviewWithTargets() };
+        var result = ShowAsDialog<ImportRequest?>(window);
+        FindRadioButton(window, "Existing collection").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        var collections = NamedComboBox(window, "Existing collection to import into");
+
+        collections.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        FindRadioButton(window, "Existing folder").IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        var folders = NamedComboBox(window, "Existing folder to import into");
+        folders.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+        var shown = folders.Items.Cast<FolderPath>().Select(found => found.Path).ToList();
+        Click(window, "Import");
+
+        Assert.That(shown, Is.EqualTo(new[] { "Posts", "Posts / Drafts" }));
+        var folder = (await result)?.Options.Target.Folder;
+        Assert.That(folder, Is.InstanceOf<ExistingImportFolder>());
+    }
+
+    // The tree is what the window is for, so it keeps room when every other part is shown.
+    [AvaloniaTest]
+    public void TheTreeStaysUsableAtTheSmallestSizeOfTheImportWindow()
+    {
+        _login = _login with { Auth = new BearerAuth("{{token}}") };
+        _shop = _shop with { Root = FolderTree.MapRequests(_shop.Root, _ => _login) };
+        var viewModel = CreatePreviewWithTargets("/api");
+        var window = new ImportPreviewWindow { DataContext = viewModel };
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        window.Show();
+
+        viewModel.IsExistingCollection = true;
+        Dispatcher.UIThread.RunJobs();
+
+        var tree = window.GetVisualDescendants().OfType<TreeView>().Single();
+        var import = FindButton(window, "Import");
+        var bottom = Avalonia.VisualExtensions.TranslatePoint(import, new Avalonia.Point(0, import.Bounds.Height), window)!.Value.Y;
+        Assert.That(tree.Bounds.Height, Is.GreaterThanOrEqualTo(100));
+        Assert.That(bottom, Is.LessThanOrEqualTo(window.ClientSize.Height));
+        window.Close();
     }
 
     [AvaloniaTest]
@@ -231,10 +348,35 @@ public class ExchangeWindowTests
         return new ImportPreviewViewModel(document, [], null, _ => 0);
     }
 
+    // Shop, and a blog with a folder in a folder.
+    private ImportPreviewViewModel CreatePreviewWithTargets(string? baseUrl = null)
+    {
+        var drafts = new Folder(Guid.NewGuid(), "Drafts", [], []);
+        var posts = new Folder(Guid.NewGuid(), "Posts", [drafts], []);
+        var blog = new Collection(Guid.NewGuid(), "Blog", new Folder(Guid.NewGuid(), string.Empty, [posts], []));
+        var source = new Collection(Guid.NewGuid(), "File", _shop.Root with { Id = Guid.NewGuid() });
+        var document = new ExchangeDocument(source, [new ImportWarning("Left out.")], baseUrl);
+        return new ImportPreviewViewModel(document, [_shop, blog], _shop.Id, _ => 0);
+    }
+
     private static TextBox BaseUrlBox(Window window)
     {
-        return window.GetVisualDescendants().OfType<TextBox>()
-            .Single(box => AutomationProperties.GetName(box) == "Base URL of the requests");
+        return NamedBox(window, "Base URL of the requests");
+    }
+
+    private static TextBox NamedBox(Window window, string name)
+    {
+        return window.GetVisualDescendants().OfType<TextBox>().Single(box => AutomationProperties.GetName(box) == name);
+    }
+
+    private static ComboBox NamedComboBox(Window window, string name)
+    {
+        return window.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == name);
+    }
+
+    private static RadioButton FindRadioButton(Window window, string text)
+    {
+        return window.GetVisualDescendants().OfType<RadioButton>().Single(button => button.Content as string == text);
     }
 
     // A dialog needs an owner window. The dialog is on screen when this returns.
@@ -300,6 +442,11 @@ public class ExchangeWindowTests
         button.Command?.Execute(null);
         button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static CheckBox FindCheckBox(Window window, string text)
+    {
+        return window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Content as string == text);
     }
 
     private static Button FindButton(Window window, string text)

@@ -19,6 +19,10 @@ public class FolderTreeTests
     private static readonly string[] RequestOrderAppended = ["first", "second", "added"];
     private static readonly string[] RequestOrderCopiedAfterFirst = ["first", "copy", "second"];
     private static readonly string[] RequestOrderCopiedAfterSecond = ["first", "second", "copy"];
+    private static readonly string[] EveryRequest = ["root request", "first", "second"];
+    private static readonly string[] EveryRequestMarked = ["root request!", "first!", "second!"];
+    private static readonly string[] Paths = ["Alpha", "Beta", "Beta / Gamma"];
+    private static readonly string[] PrefixedPaths = ["Shop / Alpha", "Shop / Beta", "Shop / Beta / Gamma"];
 
     [Test]
     public void FindFolderReturnsNestedFolder()
@@ -170,6 +174,33 @@ public class FolderTreeTests
         var root = FolderTree.InsertRequestAfter(CreateRoot(), Guid.NewGuid(), request);
 
         Assert.That(FolderTree.FindRequest(root, request.Id), Is.Null);
+    }
+
+    [Test]
+    public void AllRequestsListsThoseOfEveryFolder()
+    {
+        var requests = FolderTree.AllRequests(CreateRoot());
+
+        Assert.That(requests.Select(request => request.Name), Is.EqualTo(EveryRequest));
+    }
+
+    [Test]
+    public void MapRequestsChangesThemAtAnyDepthAndKeepsTheFolders()
+    {
+        var root = FolderTree.MapRequests(CreateRoot(), request => request with { Name = request.Name + "!" });
+
+        Assert.That(FolderTree.AllRequests(root).Select(request => request.Name), Is.EqualTo(EveryRequestMarked));
+        Assert.That(FolderTree.FindFolder(root, GammaId), Is.Not.Null);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PathsBelowListsEveryFolderBeforeThoseItHolds(bool isPrefixed)
+    {
+        var paths = FolderTree.PathsBelow(CreateRoot(), isPrefixed ? "Shop" : null).ToList();
+
+        Assert.That(paths.Select(found => found.Path), Is.EqualTo(isPrefixed ? PrefixedPaths : Paths));
+        Assert.That(paths[^1].Folder.Id, Is.EqualTo(GammaId));
     }
 
     // Test cases carry names because attribute arguments must be constants, so ids are looked up here.

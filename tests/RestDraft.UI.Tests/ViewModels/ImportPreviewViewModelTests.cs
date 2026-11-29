@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RestDraft.Application.Exchange;
+using RestDraft.Domain.Auth;
 using RestDraft.Domain.Collections;
 using RestDraft.UI.ViewModels;
 
@@ -88,7 +89,7 @@ public class ImportPreviewViewModelTests
         Assert.That(beforeSwitch, Is.False);
         Assert.That(viewModel.CanOverwrite, Is.True);
         Assert.That(StatusOf(viewModel, _fileList.Id), Is.EqualTo("Exists, will be overwritten"));
-        Assert.That(viewModel.Request()?.Overwrite, Is.True);
+        Assert.That(viewModel.Request()?.Options.Overwrite, Is.True);
     }
 
     [Test]
@@ -98,7 +99,7 @@ public class ImportPreviewViewModelTests
 
         viewModel.Overwrite = true;
 
-        Assert.That(viewModel.Request()?.Overwrite, Is.False);
+        Assert.That(viewModel.Request()?.Options.Overwrite, Is.False);
     }
 
     [Test]
@@ -109,7 +110,7 @@ public class ImportPreviewViewModelTests
         viewModel.Tree.AllNodes().Single(node => node.Id == _fileList.Id).IsChecked = false;
 
         Assert.That(viewModel.Summary, Is.EqualTo("1 folder, 1 request ticked: 1 new, 0 exist"));
-        Assert.That(viewModel.Request()?.TickedIds, Does.Contain(_fileCreate.Id).And.Not.Contain(_fileList.Id));
+        Assert.That(viewModel.Request()?.Options.TickedIds, Does.Contain(_fileCreate.Id).And.Not.Contain(_fileList.Id));
     }
 
     [Test]
@@ -250,6 +251,111 @@ public class ImportPreviewViewModelTests
 
         Assert.That(viewModel.HasBaseUrl, Is.False);
         Assert.That(viewModel.Request()?.BaseUrl, Is.Null);
+    }
+
+    [Test]
+    public void ChoosingAFolderComparesWithItAndPassesItOn()
+    {
+        var viewModel = Create([_mine]);
+        viewModel.IsExistingCollection = true;
+
+        viewModel.TargetFolder.IsExisting = true;
+
+        var folderId = _mine.Root.Folders.Single().Id;
+        Assert.That(StatusOf(viewModel, _fileList.Id), Is.EqualTo("New"));
+        Assert.That(viewModel.Request()?.Options.Target.Folder, Is.EqualTo(new ExistingImportFolder(folderId)));
+        viewModel.TargetFolder.IsRoot = true;
+        Assert.That(StatusOf(viewModel, _fileList.Id), Is.EqualTo("Exists"));
+        Assert.That(viewModel.Request()?.Options.Target.Folder, Is.EqualTo(new RootImportFolder()));
+    }
+
+    [Test]
+    public void ANewFolderHasNothingToOverwrite()
+    {
+        var viewModel = Create([_mine]);
+        viewModel.IsExistingCollection = true;
+        viewModel.Overwrite = true;
+
+        viewModel.TargetFolder.IsNew = true;
+
+        Assert.That(viewModel.CanOverwrite, Is.False);
+        Assert.That(viewModel.Request()?.Options.Overwrite, Is.False);
+        Assert.That(viewModel.Request()?.Options.Target.Folder, Is.EqualTo(new NewImportFolder("Scratch")));
+    }
+
+    [TestCase("", "must not be empty")]
+    [TestCase("API", "already exists")]
+    public void ImportIsDisabledWhileTheNewFolderHasNoFreeName(string name, string expectedInSummary)
+    {
+        var viewModel = Create([_mine]);
+        viewModel.IsExistingCollection = true;
+        viewModel.TargetFolder.IsNew = true;
+
+        viewModel.TargetFolder.NewName = name;
+
+        Assert.That(viewModel.CanImport, Is.False);
+        Assert.That(viewModel.Summary, Does.Contain(expectedInSummary));
+        viewModel.TargetFolder.NewName = "Free";
+        Assert.That(viewModel.CanImport, Is.True);
+    }
+
+    [Test]
+    public void AnotherCollectionStartsAtItsRoot()
+    {
+        var other = new Collection(Guid.NewGuid(), "Other", new Folder(Guid.NewGuid(), string.Empty, [], []));
+        var viewModel = new ImportPreviewViewModel(_document, [_mine, other], _mine.Id, CountTabs);
+        viewModel.IsExistingCollection = true;
+        viewModel.TargetFolder.IsNew = true;
+
+        viewModel.SelectedExisting = viewModel.ExistingCollections[1];
+
+        Assert.That(viewModel.TargetFolder.IsRoot, Is.True);
+        Assert.That(viewModel.TargetFolder.HasFolders, Is.False);
+        Assert.That(viewModel.CanOverwrite, Is.True);
+        Assert.That(viewModel.Request()?.Options.Target, Is.EqualTo(ImportTarget.Existing(other.Id)));
+    }
+
+    [TestCase(null, true, false, false, false)]
+    [TestCase("/api", false, true, false, false)]
+    [TestCase("/api", true, true, true, true)]
+    public void AuthenticationCanBeChosenOnlyForASpecificationThatSecuresARequest(
+        string? baseUrl,
+        bool isSecured,
+        bool isShown,
+        bool canChoose,
+        bool isChecked)
+    {
+        var viewModel = CreateForAuthentication(baseUrl, isSecured);
+
+        Assert.That(viewModel.ShowsAuthentication, Is.EqualTo(isShown));
+        Assert.That(viewModel.CanChooseAuthentication, Is.EqualTo(canChoose));
+        Assert.That(viewModel.IncludeAuthentication, Is.EqualTo(isChecked));
+        Assert.That(viewModel.Request()?.Options.IncludeAuthentication, Is.True);
+    }
+
+    [Test]
+    public void LeavingOutTheAuthenticationIsPassedOnAndHidesItsWarnings()
+    {
+        var viewModel = CreateForAuthentication("/api", isSecured: true);
+
+        viewModel.IncludeAuthentication = false;
+
+        Assert.That(viewModel.Request()?.Options.IncludeAuthentication, Is.False);
+        Assert.That(viewModel.Warnings, Is.EqualTo(new[] { "Left out." }));
+        Assert.That(viewModel.WarningsHeader, Is.EqualTo("1 warning"));
+        viewModel.IncludeAuthentication = true;
+        Assert.That(viewModel.WarningsHeader, Is.EqualTo("2 warnings"));
+    }
+
+    private ImportPreviewViewModel CreateForAuthentication(string? baseUrl, bool isSecured)
+    {
+        AuthDefinition auth = isSecured ? new BearerAuth("{{token}}") : new NoAuth();
+        var root = FolderTree.MapRequests(_file.Root, request => request with { Auth = auth });
+        var document = new ExchangeDocument(
+            _file with { Root = root },
+            [new ImportWarning("Left out."), new ImportWarning("Set as a token.", IsAboutAuthentication: true)],
+            baseUrl);
+        return new ImportPreviewViewModel(document, [], null, CountTabs);
     }
 
     private ImportPreviewViewModel CreateWithBaseUrl(string declared)

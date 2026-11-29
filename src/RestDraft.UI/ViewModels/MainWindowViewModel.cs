@@ -187,12 +187,22 @@ public sealed class MainWindowViewModel : ViewModelBase
         await ShowOutcomeAsync(outcome);
     }
 
+    // The collection or folder that took the import is selected and opened, with the folders that hold it.
+    private async Task ShowImportedAsync(Guid? nodeId)
+    {
+        await Sidebar.ReloadAsync(nodeId, nodeId);
+        if (nodeId is { } shown)
+        {
+            Sidebar.Reveal(shown);
+        }
+    }
+
     // The tree is reloaded first, because that clears its message line.
     private async Task ShowOutcomeAsync(ExchangeOutcome outcome)
     {
         if (outcome.Changed)
         {
-            await Sidebar.ReloadAsync(outcome.CollectionId, outcome.CollectionId);
+            await ShowImportedAsync(outcome.SelectedNodeId);
             await TabStrip.ReloadLinkedAsync(outcome.OverwrittenRequestIds);
         }
 

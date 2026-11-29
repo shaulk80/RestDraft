@@ -6,12 +6,12 @@ namespace RestDraft.Application.Exchange;
 // request, in the same parent. Nothing in the target is deleted.
 internal sealed class FolderMerger
 {
-    private readonly bool _overwrite;
+    private readonly ImportOptions _options;
     private readonly MergeTally _tally;
 
-    public FolderMerger(bool overwrite, MergeTally tally)
+    public FolderMerger(ImportOptions options, MergeTally tally)
     {
-        _overwrite = overwrite;
+        _options = options;
         _tally = tally;
     }
 
@@ -57,16 +57,25 @@ internal sealed class FolderMerger
             return;
         }
 
-        if (!_overwrite)
+        if (!_options.Overwrite)
         {
             _tally.SkippedRequests++;
             return;
         }
 
         var existing = requests[index];
-        requests[index] = request with { Id = existing.Id, Name = existing.Name };
+        requests[index] = Replacement(existing, request);
         _tally.OverwrittenRequests++;
         _tally.OverwrittenRequestIds.Add(existing.Id);
+    }
+
+    // The new request in the place of the old one. An import without authentication does not take away what was set up.
+    private RequestDefinition Replacement(RequestDefinition existing, RequestDefinition request)
+    {
+        var replacement = request with { Id = existing.Id, Name = existing.Name };
+        return _options.IncludeAuthentication
+            ? replacement
+            : replacement with { Auth = existing.Auth };
     }
 
     // A folder and a request cannot share a name, so a new item that meets the other kind gets a number.

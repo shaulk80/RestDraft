@@ -38,18 +38,13 @@ public sealed class ImportService : IImportService
         return _textReader.Read(new UTF8Encoding(false).GetString(bytes.Value));
     }
 
-    public async Task<Result<ImportOutcome>> ApplyAsync(
-        ExchangeDocument document,
-        ImportTarget target,
-        bool overwrite,
-        IReadOnlySet<Guid> ticked,
-        CancellationToken cancellationToken)
+    public async Task<Result<ImportOutcome>> ApplyAsync(ExchangeDocument document, ImportOptions options, CancellationToken cancellationToken)
     {
         ImportPlan? applied = null;
         var saved = await _workspace.UpdateAsync(
             collections =>
             {
-                var planned = ImportPlanner.Plan(collections, document.Collection, target, overwrite, ticked);
+                var planned = ImportPlanner.Plan(collections, document.Collection, options);
                 if (!planned.IsSuccess)
                 {
                     return Result<IReadOnlyList<Collection>>.Failure(planned.Error!);
@@ -65,10 +60,10 @@ public sealed class ImportService : IImportService
         }
 
         return Result<ImportOutcome>.Success(new ImportOutcome(
-            applied!.TargetCollectionId,
-            applied.TargetCollectionName,
+            applied!.TargetNodeId,
+            applied.TargetName,
             applied.Counts,
             applied.OverwrittenRequestIds,
-            document.Warnings.Count));
+            document.WarningsFor(options.IncludeAuthentication).Count));
     }
 }

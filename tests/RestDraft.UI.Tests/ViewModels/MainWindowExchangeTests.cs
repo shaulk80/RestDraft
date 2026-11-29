@@ -51,6 +51,24 @@ public class MainWindowExchangeTests
     }
 
     [Test]
+    public async Task ImportIntoANestedFolderSelectsItAndOpensTheFoldersAboveIt()
+    {
+        var drafts = TreeFixtures.CreateFolder("Drafts");
+        var posts = TreeFixtures.CreateFolder("Posts", [drafts]);
+        _fixtures.SetCollections([_fixtures.Shop with { Root = _fixtures.Root with { Folders = [posts] } }]);
+        A.CallTo(() => _exchange.ImportAsync(A<Guid?>._, A<CancellationToken>._))
+            .Returns(Task.FromResult(ExchangeOutcome.Imported("Imported 2 new requests into 'Shop / Posts / Drafts'.", drafts.Id, [])));
+
+        _window.ImportCommand.Execute(null);
+        await WaitUntil(() => _window.Notice.Length > 0);
+
+        var selected = _window.Sidebar.SelectedNode;
+        Assert.That(selected?.Id, Is.EqualTo(drafts.Id));
+        Assert.That(selected?.Parent?.IsExpanded, Is.True);
+        Assert.That(selected?.Parent?.Parent?.IsExpanded, Is.True);
+    }
+
+    [Test]
     public async Task ImportFromAnAddressOffersTheSelectedCollectionAndShowsTheOutcome()
     {
         _window.Sidebar.SelectedNode = _window.Sidebar.Roots.Single().Children.First();

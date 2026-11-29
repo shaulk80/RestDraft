@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using RestDraft.Application.Exchange;
 using RestDraft.Domain.Collections;
+using RestDraft.Domain.Results;
 using RestDraft.UI.Commands;
 using RestDraft.UI.Services;
 
@@ -20,6 +21,8 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     private string _baseUrl;
     private CollectionChoice? _selectedExisting;
     private bool _overwrite;
+    private bool _includeAuthentication = true;
+    private IReadOnlyList<string> _warnings = [];
     private string _summary = string.Empty;
     private string _tabsNotice = string.Empty;
     private int _tabsWithEdits;
@@ -42,21 +45,39 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         ExistingCollections = existing.Select(collection => new CollectionChoice(collection.Id, collection.Name)).ToList();
         _selectedExisting = ExistingCollections.FirstOrDefault(choice => choice.Id == preselectedCollectionId) ?? (ExistingCollections.Count > 0 ? ExistingCollections[0] : null);
         _newName = ChildNameRules.NextAvailableName(document.Collection.Name, existing.Select(collection => collection.Name).ToList());
+        TargetFolder = new ImportFolderViewModel(document.Collection.Name);
+        TargetFolder.Show(Find(_selectedExisting));
+        TargetFolder.Changed += OnFolderChanged;
         _baseUrl = document.BaseUrl is null ? string.Empty : rememberedBaseUrl ?? BaseUrlResolver.Resolve(document.BaseUrl, downloadAddress);
-        Warnings = document.Warnings.Select(FormatWarning).ToList();
+        CanChooseAuthentication = HasBaseUrl && document.HasAuthentication;
+        ShowWarnings();
         _selectAllCommand = new RelayCommand(Tree.SelectAll, () => true);
         _clearAllCommand = new RelayCommand(Tree.ClearAll, () => true);
         Tree.Changed += OnInputChanged;
-        Tree.Show(SelectableNodeFactory.FromPlan(PlanFor(CurrentTarget(), overwrite: false, new HashSet<Guid>())?.Tree ?? EmptyTree()));
+        Tree.Show(SelectableNodeFactory.FromPlan(PlanFor(CurrentOptions(new HashSet<Guid>())).Value?.Tree ?? EmptyTree()));
     }
 
     public SelectionTreeViewModel Tree { get; } = new();
+
+    // Used only for an existing collection.
+    public ImportFolderViewModel TargetFolder { get; }
 
     public IReadOnlyList<CollectionChoice> ExistingCollections { get; }
 
     public bool HasExistingCollections => ExistingCollections.Count > 0;
 
-    public IReadOnlyList<string> Warnings { get; }
+    public IReadOnlyList<string> Warnings
+    {
+        get => _warnings;
+        private set
+        {
+            if (SetProperty(ref _warnings, value))
+            {
+                RaisePropertyChanged(nameof(HasWarnings));
+                RaisePropertyChanged(nameof(WarningsHeader));
+            }
+        }
+    }
 
     public bool HasWarnings => Warnings.Count > 0;
 
@@ -117,7 +138,8 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         {
             if (SetProperty(ref _selectedExisting, value))
             {
-                OnInputChanged(this, EventArgs.Empty);
+                TargetFolder.Show(Find(value));
+                OnFolderChanged(this, EventArgs.Empty);
             }
         }
     }
@@ -135,7 +157,27 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     }
 
     // Overwriting means something only when the target already has items.
-    public bool CanOverwrite => IsExistingCollection;
+    public bool CanOverwrite => IsExistingCollection && !TargetFolder.IsNew;
+
+    // Only the import of a specification adds authentication. Other files hold the authentication that was set up.
+    public bool ShowsAuthentication => HasBaseUrl;
+
+    // There is nothing to choose when the specification gives no request authentication.
+    public bool CanChooseAuthentication { get; }
+
+    // Unchecked while there is nothing to choose.
+    public bool IncludeAuthentication
+    {
+        get => CanChooseAuthentication && _includeAuthentication;
+        set
+        {
+            if (SetProperty(ref _includeAuthentication, value))
+            {
+                ShowWarnings();
+                OnInputChanged(this, EventArgs.Empty);
+            }
+        }
+    }
 
     public string Summary
     {
@@ -169,26 +211,39 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         }
 
         var baseUrl = HasBaseUrl ? BaseUrl.Trim() : null;
-        return new ImportRequest(CurrentTarget(), EffectiveOverwrite, Tree.CheckedIds(), _tabsWithEdits, baseUrl);
+        return new ImportRequest(CurrentOptions(Tree.CheckedIds()), _tabsWithEdits, baseUrl);
     }
 
     private bool IsBaseUrlMissing => HasBaseUrl && string.IsNullOrWhiteSpace(_baseUrl);
 
     private bool EffectiveOverwrite => Overwrite && CanOverwrite;
 
+    // Without a choice the import is not told to leave anything out.
+    private bool EffectiveIncludeAuthentication => !CanChooseAuthentication || _includeAuthentication;
+
     private ImportTarget CurrentTarget()
     {
         if (!_isNewCollection && _selectedExisting is { } existing)
         {
-            return ImportTarget.Existing(existing.Id);
+            return ImportTarget.Existing(existing.Id, TargetFolder.Choice());
         }
 
         return ImportTarget.NewCollection(_newName);
     }
 
-    private ImportPlan? PlanFor(ImportTarget target, bool overwrite, IReadOnlySet<Guid> ticked)
+    private ImportOptions CurrentOptions(IReadOnlySet<Guid> ticked)
     {
-        return ImportPlanner.Plan(_existing, _document.Collection, target, overwrite, ticked).Value;
+        return new ImportOptions(CurrentTarget(), ticked, EffectiveOverwrite, EffectiveIncludeAuthentication);
+    }
+
+    private void ShowWarnings()
+    {
+        Warnings = _document.WarningsFor(EffectiveIncludeAuthentication).Select(FormatWarning).ToList();
+    }
+
+    private Result<ImportPlan> PlanFor(ImportOptions options)
+    {
+        return ImportPlanner.Plan(_existing, _document.Collection, options);
     }
 
     private static PlanNode EmptyTree()
@@ -196,10 +251,22 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         return new PlanNode(Guid.Empty, string.Empty, PlanNodeKind.Collection, PlanStatus.New, null, []);
     }
 
+    private Collection? Find(CollectionChoice? choice)
+    {
+        return _existing.FirstOrDefault(collection => collection.Id == choice?.Id);
+    }
+
+    // Another folder can also decide whether there is anything to overwrite.
+    private void OnFolderChanged(object? sender, EventArgs e)
+    {
+        RaisePropertyChanged(nameof(CanOverwrite));
+        OnInputChanged(sender, e);
+    }
+
     private void OnInputChanged(object? sender, EventArgs e)
     {
         var ticked = Tree.CheckedIds();
-        var planned = ImportPlanner.Plan(_existing, _document.Collection, CurrentTarget(), EffectiveOverwrite, ticked);
+        var planned = PlanFor(CurrentOptions(ticked));
         if (!planned.IsSuccess)
         {
             Summary = planned.Error!.Message;

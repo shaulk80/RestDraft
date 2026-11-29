@@ -13,7 +13,7 @@ public static class ExchangeMessages
             requests += $" and {counts.OverwrittenRequests} overwritten";
         }
 
-        var message = $"Imported {requests} {(counts.NewRequests + counts.OverwrittenRequests == 1 ? "request" : "requests")} into '{outcome.CollectionName}'";
+        var message = $"Imported {requests} {(counts.NewRequests + counts.OverwrittenRequests == 1 ? "request" : "requests")} into '{outcome.TargetName}'";
         if (outcome.WarningCount > 0)
         {
             message += $"; {outcome.WarningCount} {(outcome.WarningCount == 1 ? "warning" : "warnings")}";

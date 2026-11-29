@@ -1,10 +1,12 @@
 # RestDraft: status
 
-Updated: 2026-11-28. Keep this file short and current. The old milestone log is in `history/implementation-progress-M0-M11.txt`.
+Updated: 2026-11-29. Keep this file short and current. The old milestone log is in `history/implementation-progress-M0-M11.txt`.
 
 ## Now
 
 Version 0.4.0 is the latest published release (2026-11-28; Windows x64 and Linux x64, unsigned). It adds import of API specifications (Swagger 2.0, OpenAPI 3.0 and 3.1) from a file or a URL, search in the response, a rename on "New request", tracking of the active request in the tree, drag reordering of tabs, folders and requests, an app icon, license notices in the packages and several fixes (see `RELEASE_NOTES.md`; requirements and plan in `docs/new-features-requirements.md` and `docs/new-features-plan.md`). All planned milestones (M0 to M11) are done. New work starts from a pull request; see `CLAUDE.md` for the workflow.
+
+**Not released yet (branch `feature/import-options`):** two options in the import preview, for files and URLs. "Add authentication from the specification" (on by default; enabled when the specification secures a request; off leaves new requests without authentication and overwritten ones with their own), and a folder target in an existing collection (root, an existing folder, or a new folder in the root). It needs release notes at the next release.
 
 **Folder package (0.3.0):** each package holds one folder `RestDraft-<runtime>/` with the executable, about 270 DLLs and native libraries, and nothing is unpacked to `%TEMP%\.net\RestDraft` (Linux: `~/.net/RestDraft`) any more (decision Q13 in `ARCHITECTURE_PLAN.md`). The zip is 52.0 MB against 47.9 MB for 0.2.0, the tarball 47.6 MB against 44.0 MB, so each is about 4 MB (8%) larger.
 
@@ -34,7 +36,7 @@ v0.1.1 assets: zip `df389225b6bc39757e006cae2ca0f6761f9ce0019e96f7ae1f7f8a3f7d98
 
 ## Open
 
-- **Not checked in 0.4.0:** Import from URL against running swagger-ui-express, springdoc, FastAPI and Redoc services (samples in tests only); the tree delete question in the app after the fix of the import question. No headless test runs the whole import flow, because the dialog services find the main window through a static locator.
+- **Not checked in 0.4.0:** Import from URL against running swagger-ui-express, springdoc, FastAPI and Redoc services (samples in tests only); the tree delete question in the app after the fix of the import question. No test in the repository runs the whole import flow, because the dialog services find the main window through a static locator (the import options were run end to end by hand with a throwaway off-screen driver, 2026-11-29).
 - **Known in 0.4.0:** on a page with several specifications the remembered base URL is offered for any of them. A crafted file with thousands of chained references is slow to read (10,000 took 77 s in the library).
 - **Long unbroken line (found 2026-11-27, older than 0.4.0):** the editor wraps a line without spaces very slowly, with or without highlighting. A 200,000-character line took 25 s and 400,000 characters more than 90 s (headless measurement). A minified response without spaces can freeze the response view. A selection far down a very long line is slow too, even with spaces: about 3 s at the end of a 895,000-character line (off-screen measurement), because AvaloniaEdit computes its place slowly. Escape in the response search selects a match, so it shows this (2.7 s in the published build); the search highlights do not use that computation.
 - **License questions still open:** Avalonia contains MS-PL code (listed in the notices). The libraries compiled into ANGLE besides xxHash were not verified. The notices cover code copied into a package's sources only where it was found. Releases up to 0.3.0 have no notice files and contain TextMateSharp, removed because it appears to be derived from an EPL-2.0 project (`ARCHITECTURE_PLAN.md`, Q15).

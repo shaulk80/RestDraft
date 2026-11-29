@@ -2,6 +2,19 @@ namespace RestDraft.Domain.Collections;
 
 public static class FolderTree
 {
+    private const string PathSeparator = " / ";
+
+    // Every folder under this one, each before those it holds. The paths start with the prefix, if one is given.
+    public static IEnumerable<FolderPath> PathsBelow(Folder folder, string? prefix = null)
+    {
+        return folder.Folders.SelectMany(child => PathsFrom(child, JoinPath(prefix, child.Name)));
+    }
+
+    public static string JoinPath(string? prefix, string name)
+    {
+        return prefix is null ? name : $"{prefix}{PathSeparator}{name}";
+    }
+
     public static Folder? FindFolder(Folder folder, Guid folderId)
     {
         if (folder.Id == folderId)
@@ -27,6 +40,22 @@ public static class FolderTree
     public static RequestDefinition? FindRequest(Folder folder, Guid requestId)
     {
         return FindRequestParent(folder, requestId)?.Requests.FirstOrDefault(request => request.Id == requestId);
+    }
+
+    // The requests of the folder and of everything in it.
+    public static IEnumerable<RequestDefinition> AllRequests(Folder folder)
+    {
+        return folder.Requests.Concat(folder.Folders.SelectMany(AllRequests));
+    }
+
+    // The folder with every request in it changed, at any depth.
+    public static Folder MapRequests(Folder folder, Func<RequestDefinition, RequestDefinition> change)
+    {
+        return folder with
+        {
+            Folders = folder.Folders.Select(child => MapRequests(child, change)).ToList(),
+            Requests = folder.Requests.Select(change).ToList(),
+        };
     }
 
     public static Folder ReplaceFolder(Folder folder, Guid folderId, Func<Folder, Folder> change)
@@ -113,6 +142,11 @@ public static class FolderTree
             .Skip(1)
             .FirstOrDefault()?.Id;
         return InsertRequest(root, parent.Id, request, nextId);
+    }
+
+    private static IEnumerable<FolderPath> PathsFrom(Folder folder, string path)
+    {
+        return PathsBelow(folder, path).Prepend(new FolderPath(folder, path));
     }
 
     private static Folder? FindParent(Folder folder, Func<Folder, bool> hasChild)

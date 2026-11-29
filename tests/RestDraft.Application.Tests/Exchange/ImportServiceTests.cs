@@ -38,7 +38,7 @@ public class ImportServiceTests
     {
         var document = new ExchangeDocument(_data.Source, [new ImportWarning("a"), new ImportWarning("b")]);
 
-        var result = await _service.ApplyAsync(document, ImportTarget.Existing(_data.Target.Id), true, _data.AllTicked, CancellationToken.None);
+        var result = await _service.ApplyAsync(document, new ImportOptions(ImportTarget.Existing(_data.Target.Id), _data.AllTicked, Overwrite: true), CancellationToken.None);
 
         A.CallTo(() => _repository.SaveAsync(A<IReadOnlyList<Collection>>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
         Guid[] overwritten = [_data.TargetList.Id];
@@ -49,11 +49,35 @@ public class ImportServiceTests
     }
 
     [Test]
+    public async Task ApplyReportsTheFolderThatTookTheContent()
+    {
+        var target = ImportTarget.Existing(_data.Target.Id, new NewImportFolder("Imported"));
+
+        var result = await _service.ApplyAsync(new ExchangeDocument(_data.Source, []), new ImportOptions(target, _data.AllTicked), CancellationToken.None);
+
+        var folder = _store.Collections.Single().Root.Folders.Single(child => child.Name == "Imported");
+        Assert.That(result.Value?.TargetName, Is.EqualTo("Shop / Imported"));
+        Assert.That(result.Value?.TargetNodeId, Is.EqualTo(folder.Id));
+    }
+
+    [TestCase(true, 2)]
+    [TestCase(false, 1)]
+    public async Task ApplyCountsOnlyTheWarningsThatHold(bool includeAuthentication, int expected)
+    {
+        var document = new ExchangeDocument(_data.Source, [new ImportWarning("a"), new ImportWarning("b", IsAboutAuthentication: true)]);
+        var options = new ImportOptions(ImportTarget.NewCollection("New"), _data.AllTicked, IncludeAuthentication: includeAuthentication);
+
+        var result = await _service.ApplyAsync(document, options, CancellationToken.None);
+
+        Assert.That(result.Value?.WarningCount, Is.EqualTo(expected));
+    }
+
+    [Test]
     public async Task ApplySavesNothingWhenTheTargetIsGone()
     {
         var document = new ExchangeDocument(_data.Source, []);
 
-        var result = await _service.ApplyAsync(document, ImportTarget.Existing(Guid.NewGuid()), false, _data.AllTicked, CancellationToken.None);
+        var result = await _service.ApplyAsync(document, new ImportOptions(ImportTarget.Existing(Guid.NewGuid()), _data.AllTicked), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.False);
         A.CallTo(() => _repository.SaveAsync(A<IReadOnlyList<Collection>>._, A<CancellationToken>._)).MustNotHaveHappened();

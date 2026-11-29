@@ -94,7 +94,7 @@ public partial class ImportExportIntegrationTests
     {
         var document = await ReadFixtureAsync();
 
-        var outcome = await _import.ApplyAsync(document, ImportTarget.NewCollection("Imported"), false, AllTicked(document), CancellationToken.None);
+        var outcome = await _import.ApplyAsync(document, new ImportOptions(ImportTarget.NewCollection("Imported"), AllTicked(document)), CancellationToken.None);
 
         var reloaded = (await NewRepository().LoadAsync(CancellationToken.None)).Value!;
         var collection = reloaded.Single();
@@ -109,7 +109,7 @@ public partial class ImportExportIntegrationTests
     public async Task ExportedFileReadsBackAsTheSameCollection()
     {
         var document = await ReadFixtureAsync();
-        await _import.ApplyAsync(document, ImportTarget.NewCollection("Imported"), false, AllTicked(document), CancellationToken.None);
+        await _import.ApplyAsync(document, new ImportOptions(ImportTarget.NewCollection("Imported"), AllTicked(document)), CancellationToken.None);
         var stored = (await _workspace.GetAllAsync(CancellationToken.None)).Value!.Single();
         var path = Path.Combine(_folder, "out.yaml");
 
@@ -125,12 +125,12 @@ public partial class ImportExportIntegrationTests
     public async Task ImportingTheSameFileAgainWithOverwriteKeepsTheIdsOfTheRequests()
     {
         var first = await ReadFixtureAsync();
-        await _import.ApplyAsync(first, ImportTarget.NewCollection("Imported"), false, AllTicked(first), CancellationToken.None);
+        await _import.ApplyAsync(first, new ImportOptions(ImportTarget.NewCollection("Imported"), AllTicked(first)), CancellationToken.None);
         var stored = (await _workspace.GetAllAsync(CancellationToken.None)).Value!.Single();
         var idsBefore = stored.Root.Folders.Single().Requests.Select(request => request.Id).ToList();
         var second = await ReadFixtureAsync();
 
-        var outcome = await _import.ApplyAsync(second, ImportTarget.Existing(stored.Id), true, AllTicked(second), CancellationToken.None);
+        var outcome = await _import.ApplyAsync(second, new ImportOptions(ImportTarget.Existing(stored.Id), AllTicked(second), Overwrite: true), CancellationToken.None);
 
         var after = (await NewRepository().LoadAsync(CancellationToken.None)).Value!.Single();
         Assert.That(outcome.Value!.Counts, Is.EqualTo(new ImportCounts(0, 0, 3, 0)));
@@ -142,11 +142,11 @@ public partial class ImportExportIntegrationTests
     public async Task ImportingTheSameFileAgainWithoutOverwriteChangesNothing()
     {
         var first = await ReadFixtureAsync();
-        await _import.ApplyAsync(first, ImportTarget.NewCollection("Imported"), false, AllTicked(first), CancellationToken.None);
+        await _import.ApplyAsync(first, new ImportOptions(ImportTarget.NewCollection("Imported"), AllTicked(first)), CancellationToken.None);
         var stored = (await _workspace.GetAllAsync(CancellationToken.None)).Value!.Single();
         var second = await ReadFixtureAsync();
 
-        var outcome = await _import.ApplyAsync(second, ImportTarget.Existing(stored.Id), false, AllTicked(second), CancellationToken.None);
+        var outcome = await _import.ApplyAsync(second, new ImportOptions(ImportTarget.Existing(stored.Id), AllTicked(second)), CancellationToken.None);
 
         Assert.That(outcome.Value!.Counts, Is.EqualTo(new ImportCounts(0, 0, 0, 3)));
         Assert.That(WithoutIds((await NewRepository().LoadAsync(CancellationToken.None)).Value!.Single()), Is.EqualTo(WithoutIds(stored)));

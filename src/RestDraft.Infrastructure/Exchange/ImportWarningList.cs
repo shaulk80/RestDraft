@@ -16,14 +16,25 @@ internal sealed class ImportWarningList
     // For something that many items can have: the message is reported the first time only.
     public void AddOnce(string message)
     {
-        if (_reportedOnce.Add(message))
-        {
-            Add(message);
-        }
+        AddOnce(new ImportWarning(message));
+    }
+
+    // The same for a warning about authentication.
+    public void AddOnceAboutAuthentication(string message)
+    {
+        AddOnce(new ImportWarning(message, IsAboutAuthentication: true));
     }
 
     public IReadOnlyList<ImportWarning> ToList()
     {
         return [.. _warnings];
+    }
+
+    private void AddOnce(ImportWarning warning)
+    {
+        if (_reportedOnce.Add(warning.Message))
+        {
+            _warnings.Add(warning);
+        }
     }
 }
