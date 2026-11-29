@@ -88,7 +88,7 @@ public class ImportPreviewViewModelTests
         Assert.That(beforeSwitch, Is.False);
         Assert.That(viewModel.CanOverwrite, Is.True);
         Assert.That(StatusOf(viewModel, _fileList.Id), Is.EqualTo("Exists, will be overwritten"));
-        Assert.That(viewModel.Request()?.Overwrite, Is.True);
+        Assert.That(viewModel.Request()?.Options.Overwrite, Is.True);
     }
 
     [Test]
@@ -98,7 +98,7 @@ public class ImportPreviewViewModelTests
 
         viewModel.Overwrite = true;
 
-        Assert.That(viewModel.Request()?.Overwrite, Is.False);
+        Assert.That(viewModel.Request()?.Options.Overwrite, Is.False);
     }
 
     [Test]
@@ -109,7 +109,7 @@ public class ImportPreviewViewModelTests
         viewModel.Tree.AllNodes().Single(node => node.Id == _fileList.Id).IsChecked = false;
 
         Assert.That(viewModel.Summary, Is.EqualTo("1 folder, 1 request ticked: 1 new, 0 exist"));
-        Assert.That(viewModel.Request()?.TickedIds, Does.Contain(_fileCreate.Id).And.Not.Contain(_fileList.Id));
+        Assert.That(viewModel.Request()?.Options.TickedIds, Does.Contain(_fileCreate.Id).And.Not.Contain(_fileList.Id));
     }
 
     [Test]

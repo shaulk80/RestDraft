@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using RestDraft.Application.Exchange;
 using RestDraft.Domain.Collections;
+using RestDraft.Domain.Results;
 using RestDraft.UI.Commands;
 using RestDraft.UI.Services;
 
@@ -47,7 +48,7 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         _selectAllCommand = new RelayCommand(Tree.SelectAll, () => true);
         _clearAllCommand = new RelayCommand(Tree.ClearAll, () => true);
         Tree.Changed += OnInputChanged;
-        Tree.Show(SelectableNodeFactory.FromPlan(PlanFor(CurrentTarget(), overwrite: false, new HashSet<Guid>())?.Tree ?? EmptyTree()));
+        Tree.Show(SelectableNodeFactory.FromPlan(PlanFor(CurrentOptions(new HashSet<Guid>())).Value?.Tree ?? EmptyTree()));
     }
 
     public SelectionTreeViewModel Tree { get; } = new();
@@ -169,7 +170,7 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         }
 
         var baseUrl = HasBaseUrl ? BaseUrl.Trim() : null;
-        return new ImportRequest(CurrentTarget(), EffectiveOverwrite, Tree.CheckedIds(), _tabsWithEdits, baseUrl);
+        return new ImportRequest(CurrentOptions(Tree.CheckedIds()), _tabsWithEdits, baseUrl);
     }
 
     private bool IsBaseUrlMissing => HasBaseUrl && string.IsNullOrWhiteSpace(_baseUrl);
@@ -186,9 +187,14 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         return ImportTarget.NewCollection(_newName);
     }
 
-    private ImportPlan? PlanFor(ImportTarget target, bool overwrite, IReadOnlySet<Guid> ticked)
+    private ImportOptions CurrentOptions(IReadOnlySet<Guid> ticked)
     {
-        return ImportPlanner.Plan(_existing, _document.Collection, target, overwrite, ticked).Value;
+        return new ImportOptions(CurrentTarget(), ticked, EffectiveOverwrite);
+    }
+
+    private Result<ImportPlan> PlanFor(ImportOptions options)
+    {
+        return ImportPlanner.Plan(_existing, _document.Collection, options);
     }
 
     private static PlanNode EmptyTree()
@@ -199,7 +205,7 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     private void OnInputChanged(object? sender, EventArgs e)
     {
         var ticked = Tree.CheckedIds();
-        var planned = ImportPlanner.Plan(_existing, _document.Collection, CurrentTarget(), EffectiveOverwrite, ticked);
+        var planned = PlanFor(CurrentOptions(ticked));
         if (!planned.IsSuccess)
         {
             Summary = planned.Error!.Message;

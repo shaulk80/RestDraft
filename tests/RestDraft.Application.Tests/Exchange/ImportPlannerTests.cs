@@ -86,7 +86,7 @@ public class ImportPlannerTests
         var clashing = ExchangeFixtures.Folder(string.Empty, [ExchangeFixtures.Request("api", "http://file/api")]);
         var source = new Collection(Guid.NewGuid(), "File", clashing);
 
-        var plan = ImportPlanner.Plan([_data.Target], source, ImportTarget.Existing(_data.Target.Id), false, new HashSet<Guid> { source.Id }).Value!;
+        var plan = ImportPlanner.Plan([_data.Target], source, new ImportOptions(ImportTarget.Existing(_data.Target.Id), new HashSet<Guid> { source.Id })).Value!;
 
         Assert.That(plan.Collections.Single().Root.Requests.Single().Name, Is.EqualTo("api 2"));
     }
@@ -115,7 +115,7 @@ public class ImportPlannerTests
     [Test]
     public void MissingTargetCollectionFails()
     {
-        var result = ImportPlanner.Plan([_data.Target], _data.Source, ImportTarget.Existing(Guid.NewGuid()), false, _data.AllTicked);
+        var result = ImportPlanner.Plan([_data.Target], _data.Source, new ImportOptions(ImportTarget.Existing(Guid.NewGuid()), _data.AllTicked));
 
         Assert.That(result.Error?.Category, Is.EqualTo(ErrorCategory.NotFound));
     }
@@ -124,13 +124,13 @@ public class ImportPlannerTests
     [TestCase("   ")]
     public void EmptyNameForANewCollectionFails(string name)
     {
-        var result = ImportPlanner.Plan([], _data.Source, ImportTarget.NewCollection(name), false, _data.AllTicked);
+        var result = ImportPlanner.Plan([], _data.Source, new ImportOptions(ImportTarget.NewCollection(name), _data.AllTicked));
 
         Assert.That(result.Error?.Category, Is.EqualTo(ErrorCategory.Validation));
     }
 
     private ImportPlan Plan(ImportTarget target, bool overwrite, HashSet<Guid> ticked, IReadOnlyList<Collection> existing)
     {
-        return ImportPlanner.Plan(existing, _data.Source, target, overwrite, ticked).Value!;
+        return ImportPlanner.Plan(existing, _data.Source, new ImportOptions(target, ticked, overwrite)).Value!;
     }
 }

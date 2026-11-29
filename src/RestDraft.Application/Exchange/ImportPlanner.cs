@@ -7,13 +7,9 @@ namespace RestDraft.Application.Exchange;
 // Works out what an import does, without changing anything. It is pure, so the preview can ask again at every tick.
 public static class ImportPlanner
 {
-    public static Result<ImportPlan> Plan(
-        IReadOnlyList<Collection> existing,
-        Collection source,
-        ImportTarget target,
-        bool overwrite,
-        IReadOnlySet<Guid> ticked)
+    public static Result<ImportPlan> Plan(IReadOnlyList<Collection> existing, Collection source, ImportOptions options)
     {
+        var target = options.Target;
         var resolved = ResolveTarget(existing, source, target);
         if (!resolved.IsSuccess)
         {
@@ -21,9 +17,9 @@ public static class ImportPlanner
         }
 
         var targetCollection = resolved.Value!;
-        var selected = SelectionPruner.Prune(source, ticked);
+        var selected = SelectionPruner.Prune(source, options.TickedIds);
         var tally = new MergeTally();
-        var merged = new FolderMerger(overwrite, tally).Merge(targetCollection.Root, selected.Root);
+        var merged = new FolderMerger(options.Overwrite, tally).Merge(targetCollection.Root, selected.Root);
         var tree = PlanTree.Build(source, target.IsNewCollection ? null : targetCollection.Root);
         return Result<ImportPlan>.Success(new ImportPlan(
             Replace(existing, targetCollection, merged, target.IsNewCollection),

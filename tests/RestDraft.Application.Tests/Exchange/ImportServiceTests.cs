@@ -38,7 +38,7 @@ public class ImportServiceTests
     {
         var document = new ExchangeDocument(_data.Source, [new ImportWarning("a"), new ImportWarning("b")]);
 
-        var result = await _service.ApplyAsync(document, ImportTarget.Existing(_data.Target.Id), true, _data.AllTicked, CancellationToken.None);
+        var result = await _service.ApplyAsync(document, new ImportOptions(ImportTarget.Existing(_data.Target.Id), _data.AllTicked, Overwrite: true), CancellationToken.None);
 
         A.CallTo(() => _repository.SaveAsync(A<IReadOnlyList<Collection>>._, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
         Guid[] overwritten = [_data.TargetList.Id];
@@ -53,7 +53,7 @@ public class ImportServiceTests
     {
         var document = new ExchangeDocument(_data.Source, []);
 
-        var result = await _service.ApplyAsync(document, ImportTarget.Existing(Guid.NewGuid()), false, _data.AllTicked, CancellationToken.None);
+        var result = await _service.ApplyAsync(document, new ImportOptions(ImportTarget.Existing(Guid.NewGuid()), _data.AllTicked), CancellationToken.None);
 
         Assert.That(result.IsSuccess, Is.False);
         A.CallTo(() => _repository.SaveAsync(A<IReadOnlyList<Collection>>._, A<CancellationToken>._)).MustNotHaveHappened();

@@ -96,12 +96,8 @@ public class ImportSpecificationAndSendTests
         var baseUrl = proposed.Replace(BaseUrlResolver.BaseUrlVariable, _server.BaseAddress.ToString().TrimEnd('/'), StringComparison.Ordinal);
         var document = read.Value.WithBaseUrl(baseUrl);
 
-        var imported = await import.ApplyAsync(
-            document,
-            ImportTarget.NewCollection("Shop"),
-            false,
-            new HashSet<Guid> { document.Collection.Id },
-            CancellationToken.None);
+        var options = new ImportOptions(ImportTarget.NewCollection("Shop"), new HashSet<Guid> { document.Collection.Id });
+        var imported = await import.ApplyAsync(document, options, CancellationToken.None);
 
         Assert.That(imported.IsSuccess, Is.True, imported.Error?.Message);
         var stored = (await NewRepository().LoadAsync(CancellationToken.None)).Value!.Single();

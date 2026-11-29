@@ -93,8 +93,8 @@ public class ExchangeWindowTests
         Click(window, "Import");
 
         var request = await result;
-        Assert.That(request?.Target.IsNewCollection, Is.True);
-        Assert.That(request?.TickedIds, Does.Contain(_login.Id));
+        Assert.That(request?.Options.Target.IsNewCollection, Is.True);
+        Assert.That(request?.Options.TickedIds, Does.Contain(_login.Id));
     }
 
     [AvaloniaTest]
