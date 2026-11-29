@@ -217,7 +217,7 @@ public sealed class ExchangeDialogs : IExchangeDialogs
         }
 
         var outcome = applied.Value!;
-        return ExchangeOutcome.Imported(ExchangeMessages.Imported(outcome), outcome.CollectionId, outcome.OverwrittenRequestIds);
+        return ExchangeOutcome.Imported(ExchangeMessages.Imported(outcome), outcome.TargetNodeId, outcome.OverwrittenRequestIds);
     }
 
     private async Task<ExchangeOutcome> WriteAsync(ExportSelection selection, CancellationToken cancellationToken)

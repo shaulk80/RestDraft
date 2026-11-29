@@ -48,6 +48,18 @@ public class ImportServiceTests
         Assert.That(_store.Collections.Single().Root.Requests.Single().Name, Is.EqualTo("Ping"));
     }
 
+    [Test]
+    public async Task ApplyReportsTheFolderThatTookTheContent()
+    {
+        var target = ImportTarget.Existing(_data.Target.Id, new NewImportFolder("Imported"));
+
+        var result = await _service.ApplyAsync(new ExchangeDocument(_data.Source, []), new ImportOptions(target, _data.AllTicked), CancellationToken.None);
+
+        var folder = _store.Collections.Single().Root.Folders.Single(child => child.Name == "Imported");
+        Assert.That(result.Value?.TargetName, Is.EqualTo("Shop / Imported"));
+        Assert.That(result.Value?.TargetNodeId, Is.EqualTo(folder.Id));
+    }
+
     [TestCase(true, 2)]
     [TestCase(false, 1)]
     public async Task ApplyCountsOnlyTheWarningsThatHold(bool includeAuthentication, int expected)

@@ -1,6 +1,6 @@
 namespace RestDraft.Application.Exchange;
 
-// Where an import goes: a collection that is created with this name, or one that exists.
+// Where an import goes: a collection that is created with this name, or a folder of one that exists.
 public sealed record ImportTarget
 {
     private ImportTarget()
@@ -11,6 +11,9 @@ public sealed record ImportTarget
 
     public Guid? ExistingCollectionId { get; private init; }
 
+    // Matters only for an existing collection.
+    public ImportFolder Folder { get; private init; } = new RootImportFolder();
+
     public bool IsNewCollection => ExistingCollectionId is null;
 
     public static ImportTarget NewCollection(string name)
@@ -18,8 +21,9 @@ public sealed record ImportTarget
         return new ImportTarget { NewCollectionName = name };
     }
 
-    public static ImportTarget Existing(Guid collectionId)
+    // Without a folder the import goes into the root of the collection.
+    public static ImportTarget Existing(Guid collectionId, ImportFolder? folder = null)
     {
-        return new ImportTarget { ExistingCollectionId = collectionId };
+        return new ImportTarget { ExistingCollectionId = collectionId, Folder = folder ?? new RootImportFolder() };
     }
 }

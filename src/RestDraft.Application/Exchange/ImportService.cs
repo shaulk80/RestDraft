@@ -60,8 +60,8 @@ public sealed class ImportService : IImportService
         }
 
         return Result<ImportOutcome>.Success(new ImportOutcome(
-            applied!.TargetCollectionId,
-            applied.TargetCollectionName,
+            applied!.TargetNodeId,
+            applied.TargetName,
             applied.Counts,
             applied.OverwrittenRequestIds,
             document.WarningsFor(options.IncludeAuthentication).Count));

@@ -2,6 +2,19 @@ namespace RestDraft.Domain.Collections;
 
 public static class FolderTree
 {
+    private const string PathSeparator = " / ";
+
+    // Every folder under this one, each before those it holds. The paths start with the prefix, if one is given.
+    public static IEnumerable<FolderPath> PathsBelow(Folder folder, string? prefix = null)
+    {
+        return folder.Folders.SelectMany(child => PathsFrom(child, JoinPath(prefix, child.Name)));
+    }
+
+    public static string JoinPath(string? prefix, string name)
+    {
+        return prefix is null ? name : $"{prefix}{PathSeparator}{name}";
+    }
+
     public static Folder? FindFolder(Folder folder, Guid folderId)
     {
         if (folder.Id == folderId)
@@ -129,6 +142,11 @@ public static class FolderTree
             .Skip(1)
             .FirstOrDefault()?.Id;
         return InsertRequest(root, parent.Id, request, nextId);
+    }
+
+    private static IEnumerable<FolderPath> PathsFrom(Folder folder, string path)
+    {
+        return PathsBelow(folder, path).Prepend(new FolderPath(folder, path));
     }
 
     private static Folder? FindParent(Folder folder, Func<Folder, bool> hasChild)

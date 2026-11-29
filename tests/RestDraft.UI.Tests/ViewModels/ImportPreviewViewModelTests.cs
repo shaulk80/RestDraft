@@ -253,6 +253,68 @@ public class ImportPreviewViewModelTests
         Assert.That(viewModel.Request()?.BaseUrl, Is.Null);
     }
 
+    [Test]
+    public void ChoosingAFolderComparesWithItAndPassesItOn()
+    {
+        var viewModel = Create([_mine]);
+        viewModel.IsExistingCollection = true;
+
+        viewModel.TargetFolder.IsExisting = true;
+
+        var folderId = _mine.Root.Folders.Single().Id;
+        Assert.That(StatusOf(viewModel, _fileList.Id), Is.EqualTo("New"));
+        Assert.That(viewModel.Request()?.Options.Target.Folder, Is.EqualTo(new ExistingImportFolder(folderId)));
+        viewModel.TargetFolder.IsRoot = true;
+        Assert.That(StatusOf(viewModel, _fileList.Id), Is.EqualTo("Exists"));
+        Assert.That(viewModel.Request()?.Options.Target.Folder, Is.EqualTo(new RootImportFolder()));
+    }
+
+    [Test]
+    public void ANewFolderHasNothingToOverwrite()
+    {
+        var viewModel = Create([_mine]);
+        viewModel.IsExistingCollection = true;
+        viewModel.Overwrite = true;
+
+        viewModel.TargetFolder.IsNew = true;
+
+        Assert.That(viewModel.CanOverwrite, Is.False);
+        Assert.That(viewModel.Request()?.Options.Overwrite, Is.False);
+        Assert.That(viewModel.Request()?.Options.Target.Folder, Is.EqualTo(new NewImportFolder("Scratch")));
+    }
+
+    [TestCase("", "must not be empty")]
+    [TestCase("API", "already exists")]
+    public void ImportIsDisabledWhileTheNewFolderHasNoFreeName(string name, string expectedInSummary)
+    {
+        var viewModel = Create([_mine]);
+        viewModel.IsExistingCollection = true;
+        viewModel.TargetFolder.IsNew = true;
+
+        viewModel.TargetFolder.NewName = name;
+
+        Assert.That(viewModel.CanImport, Is.False);
+        Assert.That(viewModel.Summary, Does.Contain(expectedInSummary));
+        viewModel.TargetFolder.NewName = "Free";
+        Assert.That(viewModel.CanImport, Is.True);
+    }
+
+    [Test]
+    public void AnotherCollectionStartsAtItsRoot()
+    {
+        var other = new Collection(Guid.NewGuid(), "Other", new Folder(Guid.NewGuid(), string.Empty, [], []));
+        var viewModel = new ImportPreviewViewModel(_document, [_mine, other], _mine.Id, CountTabs);
+        viewModel.IsExistingCollection = true;
+        viewModel.TargetFolder.IsNew = true;
+
+        viewModel.SelectedExisting = viewModel.ExistingCollections[1];
+
+        Assert.That(viewModel.TargetFolder.IsRoot, Is.True);
+        Assert.That(viewModel.TargetFolder.HasFolders, Is.False);
+        Assert.That(viewModel.CanOverwrite, Is.True);
+        Assert.That(viewModel.Request()?.Options.Target, Is.EqualTo(ImportTarget.Existing(other.Id)));
+    }
+
     [TestCase(null, true, false, false, false)]
     [TestCase("/api", false, true, false, false)]
     [TestCase("/api", true, true, true, true)]

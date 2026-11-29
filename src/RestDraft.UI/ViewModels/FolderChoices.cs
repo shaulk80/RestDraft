@@ -4,21 +4,17 @@ namespace RestDraft.UI.ViewModels;
 
 public static class FolderChoices
 {
-    private const string Separator = " / ";
-
     public static IReadOnlyList<FolderChoice> From(IReadOnlyList<Collection> collections)
     {
-        return collections
-            .SelectMany(collection => FromFolder(collection.Name, collection.Root, collection.Id))
-            .ToList();
+        return collections.SelectMany(FromCollection).ToList();
     }
 
     // The tree node of a collection root is the collection itself, so a root folder expands its collection.
-    private static IEnumerable<FolderChoice> FromFolder(string path, Folder folder, Guid expandId)
+    private static IEnumerable<FolderChoice> FromCollection(Collection collection)
     {
-        return [
-            new FolderChoice(folder.Id, expandId, path, folder),
-            .. folder.Folders.SelectMany(child => FromFolder($"{path}{Separator}{child.Name}", child, child.Id)),
-        ];
+        var root = new FolderChoice(collection.Root.Id, collection.Id, collection.Name, collection.Root);
+        var below = FolderTree.PathsBelow(collection.Root, collection.Name)
+            .Select(found => new FolderChoice(found.Folder.Id, found.Folder.Id, found.Path, found.Folder));
+        return [root, .. below];
     }
 }

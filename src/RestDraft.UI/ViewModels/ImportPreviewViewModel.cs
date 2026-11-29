@@ -45,6 +45,9 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         ExistingCollections = existing.Select(collection => new CollectionChoice(collection.Id, collection.Name)).ToList();
         _selectedExisting = ExistingCollections.FirstOrDefault(choice => choice.Id == preselectedCollectionId) ?? (ExistingCollections.Count > 0 ? ExistingCollections[0] : null);
         _newName = ChildNameRules.NextAvailableName(document.Collection.Name, existing.Select(collection => collection.Name).ToList());
+        TargetFolder = new ImportFolderViewModel(document.Collection.Name);
+        TargetFolder.Show(Find(_selectedExisting));
+        TargetFolder.Changed += OnFolderChanged;
         _baseUrl = document.BaseUrl is null ? string.Empty : rememberedBaseUrl ?? BaseUrlResolver.Resolve(document.BaseUrl, downloadAddress);
         CanChooseAuthentication = HasBaseUrl && document.HasAuthentication;
         ShowWarnings();
@@ -55,6 +58,9 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     }
 
     public SelectionTreeViewModel Tree { get; } = new();
+
+    // Used only for an existing collection.
+    public ImportFolderViewModel TargetFolder { get; }
 
     public IReadOnlyList<CollectionChoice> ExistingCollections { get; }
 
@@ -132,7 +138,8 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         {
             if (SetProperty(ref _selectedExisting, value))
             {
-                OnInputChanged(this, EventArgs.Empty);
+                TargetFolder.Show(Find(value));
+                OnFolderChanged(this, EventArgs.Empty);
             }
         }
     }
@@ -150,7 +157,7 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     }
 
     // Overwriting means something only when the target already has items.
-    public bool CanOverwrite => IsExistingCollection;
+    public bool CanOverwrite => IsExistingCollection && !TargetFolder.IsNew;
 
     // Only the import of a specification adds authentication. Other files hold the authentication that was set up.
     public bool ShowsAuthentication => HasBaseUrl;
@@ -218,7 +225,7 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     {
         if (!_isNewCollection && _selectedExisting is { } existing)
         {
-            return ImportTarget.Existing(existing.Id);
+            return ImportTarget.Existing(existing.Id, TargetFolder.Choice());
         }
 
         return ImportTarget.NewCollection(_newName);
@@ -242,6 +249,18 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     private static PlanNode EmptyTree()
     {
         return new PlanNode(Guid.Empty, string.Empty, PlanNodeKind.Collection, PlanStatus.New, null, []);
+    }
+
+    private Collection? Find(CollectionChoice? choice)
+    {
+        return _existing.FirstOrDefault(collection => collection.Id == choice?.Id);
+    }
+
+    // Another folder can also decide whether there is anything to overwrite.
+    private void OnFolderChanged(object? sender, EventArgs e)
+    {
+        RaisePropertyChanged(nameof(CanOverwrite));
+        OnInputChanged(sender, e);
     }
 
     private void OnInputChanged(object? sender, EventArgs e)

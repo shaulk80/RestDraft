@@ -139,10 +139,10 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         return AllNodes().OfType<RequestNodeViewModel>().FirstOrDefault(node => node.Id == requestId);
     }
 
-    // Selects a shown request and expands what holds it. A request without a node leaves the tree as it is.
-    public RequestNodeViewModel? Reveal(Guid requestId)
+    // Selects a shown node and expands what holds it. An id without a node leaves the tree as it is.
+    public TreeNodeViewModel? Reveal(Guid nodeId)
     {
-        var node = FindRequest(requestId);
+        var node = AllNodes().FirstOrDefault(candidate => candidate.Id == nodeId);
         if (node is null)
         {
             return null;

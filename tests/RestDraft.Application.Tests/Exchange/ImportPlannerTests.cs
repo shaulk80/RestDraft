@@ -132,6 +132,102 @@ public class ImportPlannerTests
         Assert.That(result.Error?.Category, Is.EqualTo(ErrorCategory.Validation));
     }
 
+    [TestCase("root", "Shop")]
+    [TestCase("existing", "Shop / API")]
+    [TestCase("nested", "Shop / API / Old")]
+    [TestCase("new", "Shop / Imported")]
+    public void TheContentGoesIntoTheChosenFolder(string choice, string expectedName)
+    {
+        var old = ExchangeFixtures.Folder("Old", []);
+        var target = _data.Target with
+        {
+            Root = FolderTree.InsertFolder(_data.Target.Root, _data.TargetApi.Id, old, null),
+        };
+
+        var plan = PlanInto(target, FolderNamed(choice, _data.TargetApi.Id, old.Id), _data.AllTicked);
+
+        var collection = plan.Collections.Single();
+        var taker = choice == "root" ? collection.Root : FolderTree.FindFolder(collection.Root, plan.TargetNodeId)!;
+        var expectedNodeId = choice == "root" ? collection.Id : taker.Id;
+        Assert.That(plan.TargetName, Is.EqualTo(expectedName));
+        Assert.That(plan.TargetNodeId, Is.EqualTo(expectedNodeId));
+        Assert.That(taker.Requests.Select(request => request.Name), Does.Contain("Ping"));
+        Assert.That(FolderTree.AllRequests(collection.Root).Count(request => request.Name == "Ping"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ItemsAreMatchedInTheChosenFolderOnly()
+    {
+        var copy = ExchangeFixtures.Request("List", "http://backup/list");
+        var backup = ExchangeFixtures.Folder("Backup", [], [ExchangeFixtures.Folder("API", [copy])]);
+        var target = _data.Target with { Root = FolderTree.InsertFolder(_data.Target.Root, _data.Target.Root.Id, backup, null) };
+
+        var plan = PlanInto(target, new ExistingImportFolder(backup.Id), _data.AllTicked, overwrite: true);
+
+        var root = plan.Collections.Single().Root;
+        Assert.That(plan.Counts, Is.EqualTo(new ImportCounts(0, 2, 1, 0)));
+        Assert.That(plan.OverwrittenRequestIds, Is.EqualTo(new[] { copy.Id }));
+        Assert.That(FolderTree.FindRequest(root, copy.Id)?.Url, Is.EqualTo("http://file/list"));
+        Assert.That(FolderTree.FindRequest(root, _data.TargetList.Id)?.Url, Is.EqualTo("http://mine/list"));
+    }
+
+    [Test]
+    public void EverythingIsNewInANewFolder()
+    {
+        var plan = PlanInto(_data.Target, new NewImportFolder("  Imported "), _data.AllTicked, overwrite: true);
+
+        var folder = plan.Collections.Single().Root.Folders.Single(child => child.Name == "Imported");
+        var statuses = plan.Tree.Children.SelectMany(node => new[] { node }.Concat(node.Children)).Select(node => node.Status);
+        Assert.That(statuses, Is.All.EqualTo(PlanStatus.New));
+        Assert.That(plan.Counts, Is.EqualTo(new ImportCounts(1, 3, 0, 0)));
+        Assert.That(folder.Folders.Single().Requests.Select(request => request.Name), Is.EqualTo(ListAndCreate));
+    }
+
+    [Test]
+    public void PlanningANewFolderAgainGivesTheSameId()
+    {
+        var first = PlanInto(_data.Target, new NewImportFolder("Imported"), _data.AllTicked);
+
+        var second = PlanInto(_data.Target, new NewImportFolder("Imported"), _data.AllTicked);
+
+        Assert.That(second.TargetNodeId, Is.EqualTo(first.TargetNodeId));
+    }
+
+    [Test]
+    public void ANewFolderIsNotCreatedWhenNothingIsTicked()
+    {
+        var plan = PlanInto(_data.Target, new NewImportFolder("Imported"), []);
+
+        Assert.That(plan.Counts.HasChanges, Is.False);
+        Assert.That(ExchangeFixtures.Describe(plan.Collections.Single().Root), Is.EqualTo(ExchangeFixtures.Describe(_data.Target.Root)));
+    }
+
+    [TestCase("", "must not be empty")]
+    [TestCase("   ", "must not be empty")]
+    [TestCase(" api ", "already exists")]
+    public void ANewFolderNeedsAFreeName(string name, string expectedInMessage)
+    {
+        var options = new ImportOptions(ImportTarget.Existing(_data.Target.Id, new NewImportFolder(name)), _data.AllTicked);
+
+        var result = ImportPlanner.Plan([_data.Target], _data.Source, options);
+
+        Assert.That(result.Error?.Category, Is.EqualTo(ErrorCategory.Validation));
+        Assert.That(result.Error?.Message, Does.Contain(expectedInMessage));
+    }
+
+    // The root is not one of the folders to choose: it has its own choice.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AMissingTargetFolderFails(bool isTheRoot)
+    {
+        var folderId = isTheRoot ? _data.Target.Root.Id : Guid.NewGuid();
+        var options = new ImportOptions(ImportTarget.Existing(_data.Target.Id, new ExistingImportFolder(folderId)), _data.AllTicked);
+
+        var result = ImportPlanner.Plan([_data.Target], _data.Source, options);
+
+        Assert.That(result.Error?.Category, Is.EqualTo(ErrorCategory.NotFound));
+    }
+
     // Create is new in the target, and List is there already.
     [TestCase(true, false, "file", "mine")]
     [TestCase(true, true, "file", "file")]
@@ -165,6 +261,18 @@ public class ImportPlannerTests
         Assert.That(requests.Select(request => request.Auth), Is.All.InstanceOf<NoAuth>());
     }
 
+    // Test cases carry names because attribute arguments must be constants.
+    private static ImportFolder FolderNamed(string choice, Guid apiId, Guid nestedId)
+    {
+        return choice switch
+        {
+            "existing" => new ExistingImportFolder(apiId),
+            "nested" => new ExistingImportFolder(nestedId),
+            "new" => new NewImportFolder("Imported"),
+            _ => new RootImportFolder(),
+        };
+    }
+
     private static Collection WithAuth(Collection collection, AuthDefinition auth)
     {
         return collection with { Root = FolderTree.MapRequests(collection.Root, request => request with { Auth = auth }) };
@@ -179,6 +287,11 @@ public class ImportPlannerTests
             "mine" => MyAuth,
             _ => new NoAuth(),
         };
+    }
+
+    private ImportPlan PlanInto(Collection target, ImportFolder folder, HashSet<Guid> ticked, bool overwrite = false)
+    {
+        return Plan(ImportTarget.Existing(target.Id, folder), overwrite, ticked, [target]);
     }
 
     private ImportPlan Plan(ImportTarget target, bool overwrite, HashSet<Guid> ticked, IReadOnlyList<Collection> existing)

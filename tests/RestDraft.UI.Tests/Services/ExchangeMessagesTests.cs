@@ -7,12 +7,12 @@ namespace RestDraft.UI.Tests.Services;
 [TestFixture]
 public class ExchangeMessagesTests
 {
-    [TestCase(9, 3, 2, "Imported 9 new and 3 overwritten requests into 'Scratch Pad'; 2 warnings.")]
-    [TestCase(1, 0, 1, "Imported 1 new request into 'Scratch Pad'; 1 warning.")]
-    [TestCase(4, 0, 0, "Imported 4 new requests into 'Scratch Pad'.")]
-    public void ImportMessageSaysWhatWasDone(int added, int overwritten, int warnings, string expected)
+    [TestCase("Scratch Pad", 9, 3, 2, "Imported 9 new and 3 overwritten requests into 'Scratch Pad'; 2 warnings.")]
+    [TestCase("Scratch Pad", 1, 0, 1, "Imported 1 new request into 'Scratch Pad'; 1 warning.")]
+    [TestCase("Shop / Admin", 4, 0, 0, "Imported 4 new requests into 'Shop / Admin'.")]
+    public void ImportMessageSaysWhatWasDone(string target, int added, int overwritten, int warnings, string expected)
     {
-        var outcome = new ImportOutcome(Guid.NewGuid(), "Scratch Pad", new ImportCounts(1, added, overwritten, 0), [], warnings);
+        var outcome = new ImportOutcome(Guid.NewGuid(), target, new ImportCounts(1, added, overwritten, 0), [], warnings);
 
         Assert.That(ExchangeMessages.Imported(outcome), Is.EqualTo(expected));
     }
