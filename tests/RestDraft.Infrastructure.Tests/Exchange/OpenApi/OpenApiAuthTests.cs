@@ -34,6 +34,7 @@ public class OpenApiAuthTests
 
         Assert.That(SingleRequest(document).Auth, Is.EqualTo(expected));
         Assert.That(Messages(document), warning is null ? Is.Empty : Is.EqualTo(new[] { warning }));
+        Assert.That(document.Warnings.Select(found => found.IsAboutAuthentication), Is.All.True);
     }
 
     [TestCase("{}", "global")]
@@ -70,6 +71,7 @@ public class OpenApiAuthTests
 
         Assert.That(SingleRequest(document).Auth, Is.InstanceOf<BearerAuth>());
         Assert.That(Messages(document), Has.Some.Contains("Only the first one is set"));
+        Assert.That(document.Warnings.Select(found => found.IsAboutAuthentication), Is.All.True);
     }
 
     [TestCase("{}", "The reference 'ghost' leads to nothing in the specification.")]

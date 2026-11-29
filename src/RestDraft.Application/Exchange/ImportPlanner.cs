@@ -1,4 +1,5 @@
 using RestDraft.Application.Collections;
+using RestDraft.Domain.Auth;
 using RestDraft.Domain.Collections;
 using RestDraft.Domain.Results;
 
@@ -17,9 +18,8 @@ public static class ImportPlanner
         }
 
         var targetCollection = resolved.Value!;
-        var selected = SelectionPruner.Prune(source, options.TickedIds);
         var tally = new MergeTally();
-        var merged = new FolderMerger(options.Overwrite, tally).Merge(targetCollection.Root, selected.Root);
+        var merged = new FolderMerger(options, tally).Merge(targetCollection.Root, Content(source, options));
         var tree = PlanTree.Build(source, target.IsNewCollection ? null : targetCollection.Root);
         return Result<ImportPlan>.Success(new ImportPlan(
             Replace(existing, targetCollection, merged, target.IsNewCollection),
@@ -28,6 +28,15 @@ public static class ImportPlanner
             tree,
             tally.ToCounts(),
             tally.OverwrittenRequestIds));
+    }
+
+    // What the import brings along: the ticked part of the document, without authentication if that was chosen.
+    private static Folder Content(Collection source, ImportOptions options)
+    {
+        var ticked = SelectionPruner.Prune(source, options.TickedIds).Root;
+        return options.IncludeAuthentication
+            ? ticked
+            : FolderTree.MapRequests(ticked, request => request with { Auth = new NoAuth() });
     }
 
     private static Result<Collection> ResolveTarget(IReadOnlyList<Collection> existing, Collection source, ImportTarget target)

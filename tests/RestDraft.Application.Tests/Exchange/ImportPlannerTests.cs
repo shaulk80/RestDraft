@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RestDraft.Application.Exchange;
+using RestDraft.Domain.Auth;
 using RestDraft.Domain.Collections;
 using RestDraft.Domain.Results;
 
@@ -10,6 +11,8 @@ public class ImportPlannerTests
 {
     private static readonly string[] ListAndCreate = ["List", "Create"];
     private static readonly string[] CreateOnly = ["Create"];
+    private static readonly AuthDefinition FileAuth = new BearerAuth("{{token}}");
+    private static readonly AuthDefinition MyAuth = new BasicAuth("ann", "{{password}}");
 
     private ExchangeFixtures _data = null!;
 
@@ -127,6 +130,55 @@ public class ImportPlannerTests
         var result = ImportPlanner.Plan([], _data.Source, new ImportOptions(ImportTarget.NewCollection(name), _data.AllTicked));
 
         Assert.That(result.Error?.Category, Is.EqualTo(ErrorCategory.Validation));
+    }
+
+    // Create is new in the target, and List is there already.
+    [TestCase(true, false, "file", "mine")]
+    [TestCase(true, true, "file", "file")]
+    [TestCase(false, false, "none", "mine")]
+    [TestCase(false, true, "none", "mine")]
+    public void AuthenticationIsAddedOnlyWhenChosenAndIsNeverTakenFromAnExistingRequest(
+        bool includeAuthentication,
+        bool overwrite,
+        string expectedOfNew,
+        string expectedOfExisting)
+    {
+        var source = WithAuth(_data.Source, FileAuth);
+        var options = new ImportOptions(ImportTarget.Existing(_data.Target.Id), _data.AllTicked, overwrite, includeAuthentication);
+
+        var plan = ImportPlanner.Plan([WithAuth(_data.Target, MyAuth)], source, options).Value!;
+
+        var api = plan.Collections.Single().Root.Folders.Single();
+        Assert.That(api.Requests.Single(request => request.Name == "Create").Auth, Is.EqualTo(AuthNamed(expectedOfNew)));
+        Assert.That(api.Requests.Single(request => request.Name == "list").Auth, Is.EqualTo(AuthNamed(expectedOfExisting)));
+    }
+
+    [Test]
+    public void ANewCollectionWithoutAuthenticationHasNoneAtAnyDepth()
+    {
+        var options = new ImportOptions(ImportTarget.NewCollection("New"), _data.AllTicked, IncludeAuthentication: false);
+
+        var plan = ImportPlanner.Plan([], WithAuth(_data.Source, FileAuth), options).Value!;
+
+        var requests = FolderTree.AllRequests(plan.Collections.Single().Root).ToList();
+        Assert.That(requests, Has.Count.EqualTo(3));
+        Assert.That(requests.Select(request => request.Auth), Is.All.InstanceOf<NoAuth>());
+    }
+
+    private static Collection WithAuth(Collection collection, AuthDefinition auth)
+    {
+        return collection with { Root = FolderTree.MapRequests(collection.Root, request => request with { Auth = auth }) };
+    }
+
+    // Test cases carry names because attribute arguments must be constants.
+    private static AuthDefinition AuthNamed(string name)
+    {
+        return name switch
+        {
+            "file" => FileAuth,
+            "mine" => MyAuth,
+            _ => new NoAuth(),
+        };
     }
 
     private ImportPlan Plan(ImportTarget target, bool overwrite, HashSet<Guid> ticked, IReadOnlyList<Collection> existing)

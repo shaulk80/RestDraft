@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NUnit.Framework;
 using RestDraft.Application.Exchange;
+using RestDraft.Domain.Auth;
 using RestDraft.Domain.Collections;
 using RestDraft.UI.Services;
 using RestDraft.UI.ViewModels;
@@ -156,6 +157,38 @@ public class ExchangeWindowTests
     }
 
     [AvaloniaTest]
+    [TestCase(null, false)]
+    [TestCase("/api", true)]
+    public void TheImportWindowOffersAuthenticationOnlyForASpecification(string? declared, bool isShown)
+    {
+        var window = new ImportPreviewWindow { DataContext = CreatePreview(declared) };
+
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.That(FindCheckBox(window, "Add authentication from the specification").IsEffectivelyVisible, Is.EqualTo(isShown));
+        window.Close();
+    }
+
+    [AvaloniaTest]
+    public async Task UncheckingAuthenticationImportsWithoutIt()
+    {
+        _login = _login with { Auth = new BearerAuth("{{token}}") };
+        _shop = _shop with { Root = FolderTree.MapRequests(_shop.Root, _ => _login) };
+        var window = new ImportPreviewWindow { DataContext = CreatePreview("/api") };
+        var result = ShowAsDialog<ImportRequest?>(window);
+        var checkBox = FindCheckBox(window, "Add authentication from the specification");
+        var wasChecked = checkBox.IsChecked;
+
+        checkBox.IsChecked = false;
+        Dispatcher.UIThread.RunJobs();
+        Click(window, "Import");
+
+        Assert.That(wasChecked, Is.True);
+        Assert.That((await result)?.Options.IncludeAuthentication, Is.False);
+    }
+
+    [AvaloniaTest]
     public void SpaceTogglesTheSelectedNodeOfTheTree()
     {
         var viewModel = new ExportSelectionViewModel([_shop], _shop.Id);
@@ -300,6 +333,11 @@ public class ExchangeWindowTests
         button.Command?.Execute(null);
         button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
+    }
+
+    private static CheckBox FindCheckBox(Window window, string text)
+    {
+        return window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Content as string == text);
     }
 
     private static Button FindButton(Window window, string text)

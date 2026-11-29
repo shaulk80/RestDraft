@@ -48,6 +48,18 @@ public class ImportServiceTests
         Assert.That(_store.Collections.Single().Root.Requests.Single().Name, Is.EqualTo("Ping"));
     }
 
+    [TestCase(true, 2)]
+    [TestCase(false, 1)]
+    public async Task ApplyCountsOnlyTheWarningsThatHold(bool includeAuthentication, int expected)
+    {
+        var document = new ExchangeDocument(_data.Source, [new ImportWarning("a"), new ImportWarning("b", IsAboutAuthentication: true)]);
+        var options = new ImportOptions(ImportTarget.NewCollection("New"), _data.AllTicked, IncludeAuthentication: includeAuthentication);
+
+        var result = await _service.ApplyAsync(document, options, CancellationToken.None);
+
+        Assert.That(result.Value?.WarningCount, Is.EqualTo(expected));
+    }
+
     [Test]
     public async Task ApplySavesNothingWhenTheTargetIsGone()
     {

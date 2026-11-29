@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using RestDraft.Application.Exchange;
+using RestDraft.Domain.Auth;
 using RestDraft.Domain.Collections;
 using RestDraft.UI.ViewModels;
 
@@ -250,6 +251,49 @@ public class ImportPreviewViewModelTests
 
         Assert.That(viewModel.HasBaseUrl, Is.False);
         Assert.That(viewModel.Request()?.BaseUrl, Is.Null);
+    }
+
+    [TestCase(null, true, false, false, false)]
+    [TestCase("/api", false, true, false, false)]
+    [TestCase("/api", true, true, true, true)]
+    public void AuthenticationCanBeChosenOnlyForASpecificationThatSecuresARequest(
+        string? baseUrl,
+        bool isSecured,
+        bool isShown,
+        bool canChoose,
+        bool isChecked)
+    {
+        var viewModel = CreateForAuthentication(baseUrl, isSecured);
+
+        Assert.That(viewModel.ShowsAuthentication, Is.EqualTo(isShown));
+        Assert.That(viewModel.CanChooseAuthentication, Is.EqualTo(canChoose));
+        Assert.That(viewModel.IncludeAuthentication, Is.EqualTo(isChecked));
+        Assert.That(viewModel.Request()?.Options.IncludeAuthentication, Is.True);
+    }
+
+    [Test]
+    public void LeavingOutTheAuthenticationIsPassedOnAndHidesItsWarnings()
+    {
+        var viewModel = CreateForAuthentication("/api", isSecured: true);
+
+        viewModel.IncludeAuthentication = false;
+
+        Assert.That(viewModel.Request()?.Options.IncludeAuthentication, Is.False);
+        Assert.That(viewModel.Warnings, Is.EqualTo(new[] { "Left out." }));
+        Assert.That(viewModel.WarningsHeader, Is.EqualTo("1 warning"));
+        viewModel.IncludeAuthentication = true;
+        Assert.That(viewModel.WarningsHeader, Is.EqualTo("2 warnings"));
+    }
+
+    private ImportPreviewViewModel CreateForAuthentication(string? baseUrl, bool isSecured)
+    {
+        AuthDefinition auth = isSecured ? new BearerAuth("{{token}}") : new NoAuth();
+        var root = FolderTree.MapRequests(_file.Root, request => request with { Auth = auth });
+        var document = new ExchangeDocument(
+            _file with { Root = root },
+            [new ImportWarning("Left out."), new ImportWarning("Set as a token.", IsAboutAuthentication: true)],
+            baseUrl);
+        return new ImportPreviewViewModel(document, [], null, CountTabs);
     }
 
     private ImportPreviewViewModel CreateWithBaseUrl(string declared)

@@ -64,6 +64,6 @@ public sealed class ImportService : IImportService
             applied.TargetCollectionName,
             applied.Counts,
             applied.OverwrittenRequestIds,
-            document.Warnings.Count));
+            document.WarningsFor(options.IncludeAuthentication).Count));
     }
 }

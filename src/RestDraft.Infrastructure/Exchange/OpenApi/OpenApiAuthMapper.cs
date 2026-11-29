@@ -37,7 +37,7 @@ internal sealed class OpenApiAuthMapper
 
         if (requirement.Count > 1)
         {
-            _warnings.AddOnce("Some requests need several authentication schemes at once. Only the first one is set.");
+            _warnings.AddOnceAboutAuthentication("Some requests need several authentication schemes at once. Only the first one is set.");
         }
 
         var reference = requirement.Keys.First();
@@ -57,10 +57,10 @@ internal sealed class OpenApiAuthMapper
                 return MapApiKey(scheme);
             case SecuritySchemeType.OAuth2:
             case SecuritySchemeType.OpenIdConnect:
-                _warnings.AddOnce($"OAuth 2 and OpenID Connect are set as a bearer token, {TokenVariable}.");
+                _warnings.AddOnceAboutAuthentication($"OAuth 2 and OpenID Connect are set as a bearer token, {TokenVariable}.");
                 return new BearerAuth(TokenVariable);
             default:
-                _warnings.AddOnce($"The authentication scheme '{name}' is not supported. Its requests have no authentication.");
+                _warnings.AddOnceAboutAuthentication($"The authentication scheme '{name}' is not supported. Its requests have no authentication.");
                 return new NoAuth();
         }
     }
@@ -74,7 +74,7 @@ internal sealed class OpenApiAuthMapper
             case ParameterLocation.Query:
                 return new ApiKeyAuth(scheme.Name ?? string.Empty, ApiKeyVariable, ApiKeyLocation.Query);
             default:
-                _warnings.AddOnce("API keys in cookies are not supported. Their requests have no authentication.");
+                _warnings.AddOnceAboutAuthentication("API keys in cookies are not supported. Their requests have no authentication.");
                 return new NoAuth();
         }
     }

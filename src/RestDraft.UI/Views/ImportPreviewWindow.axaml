@@ -54,10 +54,17 @@
                IsVisible="{Binding HasBaseUrl}"
                AutomationProperties.Name="Base URL of the requests" />
     </Grid>
-    <CheckBox Grid.Row="2"
-              Content="Overwrite existing items"
-              IsEnabled="{Binding CanOverwrite}"
-              IsChecked="{Binding Overwrite, Mode=TwoWay}" />
+    <StackPanel Grid.Row="2">
+      <CheckBox Content="Overwrite existing items"
+                IsEnabled="{Binding CanOverwrite}"
+                IsChecked="{Binding Overwrite, Mode=TwoWay}" />
+      <CheckBox Content="Add authentication from the specification"
+                IsVisible="{Binding ShowsAuthentication}"
+                IsEnabled="{Binding CanChooseAuthentication}"
+                IsChecked="{Binding IncludeAuthentication, Mode=TwoWay}"
+                ToolTip.ShowOnDisabled="True"
+                ToolTip.Tip="Sets the Auth tab of the requests that the specification secures. When off, new requests get none and overwritten requests keep their own." />
+    </StackPanel>
     <Border Grid.Row="3" Classes="panel">
       <views:SelectionTreeView DataContext="{Binding Tree}" />
     </Border>

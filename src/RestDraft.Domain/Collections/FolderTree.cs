@@ -29,6 +29,22 @@ public static class FolderTree
         return FindRequestParent(folder, requestId)?.Requests.FirstOrDefault(request => request.Id == requestId);
     }
 
+    // The requests of the folder and of everything in it.
+    public static IEnumerable<RequestDefinition> AllRequests(Folder folder)
+    {
+        return folder.Requests.Concat(folder.Folders.SelectMany(AllRequests));
+    }
+
+    // The folder with every request in it changed, at any depth.
+    public static Folder MapRequests(Folder folder, Func<RequestDefinition, RequestDefinition> change)
+    {
+        return folder with
+        {
+            Folders = folder.Folders.Select(child => MapRequests(child, change)).ToList(),
+            Requests = folder.Requests.Select(change).ToList(),
+        };
+    }
+
     public static Folder ReplaceFolder(Folder folder, Guid folderId, Func<Folder, Folder> change)
     {
         if (folder.Id == folderId)

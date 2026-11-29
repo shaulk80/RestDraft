@@ -21,6 +21,8 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     private string _baseUrl;
     private CollectionChoice? _selectedExisting;
     private bool _overwrite;
+    private bool _includeAuthentication = true;
+    private IReadOnlyList<string> _warnings = [];
     private string _summary = string.Empty;
     private string _tabsNotice = string.Empty;
     private int _tabsWithEdits;
@@ -44,7 +46,8 @@ public sealed class ImportPreviewViewModel : ViewModelBase
         _selectedExisting = ExistingCollections.FirstOrDefault(choice => choice.Id == preselectedCollectionId) ?? (ExistingCollections.Count > 0 ? ExistingCollections[0] : null);
         _newName = ChildNameRules.NextAvailableName(document.Collection.Name, existing.Select(collection => collection.Name).ToList());
         _baseUrl = document.BaseUrl is null ? string.Empty : rememberedBaseUrl ?? BaseUrlResolver.Resolve(document.BaseUrl, downloadAddress);
-        Warnings = document.Warnings.Select(FormatWarning).ToList();
+        CanChooseAuthentication = HasBaseUrl && document.HasAuthentication;
+        ShowWarnings();
         _selectAllCommand = new RelayCommand(Tree.SelectAll, () => true);
         _clearAllCommand = new RelayCommand(Tree.ClearAll, () => true);
         Tree.Changed += OnInputChanged;
@@ -57,7 +60,18 @@ public sealed class ImportPreviewViewModel : ViewModelBase
 
     public bool HasExistingCollections => ExistingCollections.Count > 0;
 
-    public IReadOnlyList<string> Warnings { get; }
+    public IReadOnlyList<string> Warnings
+    {
+        get => _warnings;
+        private set
+        {
+            if (SetProperty(ref _warnings, value))
+            {
+                RaisePropertyChanged(nameof(HasWarnings));
+                RaisePropertyChanged(nameof(WarningsHeader));
+            }
+        }
+    }
 
     public bool HasWarnings => Warnings.Count > 0;
 
@@ -138,6 +152,26 @@ public sealed class ImportPreviewViewModel : ViewModelBase
     // Overwriting means something only when the target already has items.
     public bool CanOverwrite => IsExistingCollection;
 
+    // Only the import of a specification adds authentication. Other files hold the authentication that was set up.
+    public bool ShowsAuthentication => HasBaseUrl;
+
+    // There is nothing to choose when the specification gives no request authentication.
+    public bool CanChooseAuthentication { get; }
+
+    // Unchecked while there is nothing to choose.
+    public bool IncludeAuthentication
+    {
+        get => CanChooseAuthentication && _includeAuthentication;
+        set
+        {
+            if (SetProperty(ref _includeAuthentication, value))
+            {
+                ShowWarnings();
+                OnInputChanged(this, EventArgs.Empty);
+            }
+        }
+    }
+
     public string Summary
     {
         get => _summary;
@@ -177,6 +211,9 @@ public sealed class ImportPreviewViewModel : ViewModelBase
 
     private bool EffectiveOverwrite => Overwrite && CanOverwrite;
 
+    // Without a choice the import is not told to leave anything out.
+    private bool EffectiveIncludeAuthentication => !CanChooseAuthentication || _includeAuthentication;
+
     private ImportTarget CurrentTarget()
     {
         if (!_isNewCollection && _selectedExisting is { } existing)
@@ -189,7 +226,12 @@ public sealed class ImportPreviewViewModel : ViewModelBase
 
     private ImportOptions CurrentOptions(IReadOnlySet<Guid> ticked)
     {
-        return new ImportOptions(CurrentTarget(), ticked, EffectiveOverwrite);
+        return new ImportOptions(CurrentTarget(), ticked, EffectiveOverwrite, EffectiveIncludeAuthentication);
+    }
+
+    private void ShowWarnings()
+    {
+        Warnings = _document.WarningsFor(EffectiveIncludeAuthentication).Select(FormatWarning).ToList();
     }
 
     private Result<ImportPlan> PlanFor(ImportOptions options)
