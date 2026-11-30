@@ -90,7 +90,7 @@ public partial class MainWindowSmokeTests
         OpenWindow(new RequestDefinition { Id = Guid.NewGuid(), Name = "X" });
         var tabs = _viewModel.TabStrip.Tabs.ToList();
         var node = _viewModel.Sidebar.Roots[0];
-        var transfer = DragTransfer.Create(CollectionsTreeView.NodeFormat, node);
+        var transfer = DragTransfer.Create(TreeDragDrop.NodesFormat, new DraggedNodes(node, [node]));
         var point = PointInTab(tabs[1], RightHalf);
 
         _window.DragDrop(point, RawDragEventType.DragEnter, transfer, DragDropEffects.Move, RawInputModifiers.None);

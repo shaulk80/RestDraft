@@ -43,6 +43,8 @@
                  IsVisible="{Binding IsFilteredEmpty}" />
       <controls:EditAwareTreeView x:Name="Tree"
                                   ItemsSource="{Binding Roots}"
+                                  SelectionMode="Multiple"
+                                  SelectedItems="{Binding Selection.Items, Mode=OneWay}"
                                   SelectedItem="{Binding SelectedNode}"
                                   AutomationProperties.Name="Collections">
         <TreeView.KeyBindings>
@@ -145,13 +147,13 @@
     <Popup x:Name="MenuPopup"
            Placement="Pointer"
            IsLightDismissEnabled="False">
-      <MenuFlyoutPresenter x:Name="MenuItems" x:DataType="vm:TreeNodeViewModel">
-        <MenuItem Header="Open" Command="{Binding OpenCommand}" IsVisible="{Binding IsRequest}" />
-        <MenuItem Header="New collection" Command="{Binding NewCollectionCommand}" IsVisible="{Binding IsCollection}" />
-        <MenuItem Header="New folder" Command="{Binding NewFolderCommand}" IsVisible="{Binding CanContainChildren}" />
-        <MenuItem Header="New request" Command="{Binding NewRequestCommand}" IsVisible="{Binding CanContainChildren}" />
-        <MenuItem Header="Duplicate" Command="{Binding DuplicateCommand}" IsVisible="{Binding IsRequest}" />
-        <MenuItem Header="Rename" Command="{Binding RenameCommand}" />
+      <MenuFlyoutPresenter x:Name="MenuItems" x:DataType="vm:TreeMenu">
+        <MenuItem Header="Open" Command="{Binding OpenCommand}" IsVisible="{Binding OffersOpen}" />
+        <MenuItem Header="New collection" Command="{Binding NewCollectionCommand}" IsVisible="{Binding OffersNewCollection}" />
+        <MenuItem Header="New folder" Command="{Binding NewFolderCommand}" IsVisible="{Binding OffersNewChildren}" />
+        <MenuItem Header="New request" Command="{Binding NewRequestCommand}" IsVisible="{Binding OffersNewChildren}" />
+        <MenuItem Header="Duplicate" Command="{Binding DuplicateCommand}" IsVisible="{Binding OffersDuplicate}" />
+        <MenuItem Header="Rename" Command="{Binding RenameCommand}" IsVisible="{Binding OffersRename}" />
         <MenuItem Header="Delete" Command="{Binding DeleteCommand}" />
       </MenuFlyoutPresenter>
     </Popup>

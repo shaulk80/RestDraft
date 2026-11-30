@@ -5,11 +5,15 @@
         x:DataType="vm:ConfirmationViewModel"
         Title="{Binding Title}"
         Width="400"
-        Height="180"
+        MaxHeight="480"
+        SizeToContent="Height"
         CanResize="False"
         WindowStartupLocation="CenterOwner">
-  <Grid Margin="12" RowDefinitions="*,Auto" RowSpacing="8">
-    <TextBlock Grid.Row="0" Text="{Binding Message}" TextWrapping="Wrap" />
+  <Grid Margin="12" MinHeight="156" RowDefinitions="*,Auto" RowSpacing="8">
+    <!-- The window grows with a long question, such as one that names several items, and then scrolls it. -->
+    <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Disabled">
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+    </ScrollViewer>
     <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="{Binding ConfirmText}" Click="OnConfirmClick" />
       <Button Content="Cancel" IsCancel="True" Click="OnCancelClick" />

@@ -113,19 +113,41 @@ public static class FolderTree
         });
     }
 
-    public static Folder InsertFolder(Folder root, Guid parentId, Folder child, Guid? beforeId)
+    // Takes folders and requests that one folder holds out of it.
+    public static Folder RemoveChildren(Folder root, Guid parentId, IReadOnlySet<Guid> childIds)
     {
         return ReplaceFolder(root, parentId, parent => parent with
         {
-            Folders = InsertBefore(parent.Folders, child, beforeId, folder => folder.Id),
+            Folders = parent.Folders.Where(child => !childIds.Contains(child.Id)).ToList(),
+            Requests = parent.Requests.Where(request => !childIds.Contains(request.Id)).ToList(),
+        });
+    }
+
+    public static Folder InsertFolder(Folder root, Guid parentId, Folder child, Guid? beforeId)
+    {
+        return InsertFolders(root, parentId, [child], beforeId);
+    }
+
+    // In front of the folder with the id, or at the end when there is none.
+    public static Folder InsertFolders(Folder root, Guid parentId, IReadOnlyList<Folder> children, Guid? beforeId)
+    {
+        return ReplaceFolder(root, parentId, parent => parent with
+        {
+            Folders = InsertBefore(parent.Folders, children, beforeId, folder => folder.Id),
         });
     }
 
     public static Folder InsertRequest(Folder root, Guid parentId, RequestDefinition request, Guid? beforeId)
     {
+        return InsertRequests(root, parentId, [request], beforeId);
+    }
+
+    // In front of the request with the id, or at the end when there is none.
+    public static Folder InsertRequests(Folder root, Guid parentId, IReadOnlyList<RequestDefinition> requests, Guid? beforeId)
+    {
         return ReplaceFolder(root, parentId, parent => parent with
         {
-            Requests = InsertBefore(parent.Requests, request, beforeId, existing => existing.Id),
+            Requests = InsertBefore(parent.Requests, requests, beforeId, existing => existing.Id),
         });
     }
 
@@ -161,21 +183,13 @@ public static class FolderTree
             .FirstOrDefault(found => found is not null);
     }
 
-    private static List<T> InsertBefore<T>(IReadOnlyList<T> items, T item, Guid? beforeId, Func<T, Guid> idOf)
+    private static List<T> InsertBefore<T>(IReadOnlyList<T> items, IReadOnlyList<T> added, Guid? beforeId, Func<T, Guid> idOf)
     {
         var result = items.ToList();
         var index = beforeId is null
             ? -1
             : result.FindIndex(existing => idOf(existing) == beforeId);
-        if (index < 0)
-        {
-            result.Add(item);
-        }
-        else
-        {
-            result.Insert(index, item);
-        }
-
+        result.InsertRange(index < 0 ? result.Count : index, added);
         return result;
     }
 }

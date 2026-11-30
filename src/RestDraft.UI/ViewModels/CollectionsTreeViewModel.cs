@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Input;
 using RestDraft.Application.Collections;
 using RestDraft.Application.Search;
@@ -12,6 +13,7 @@ namespace RestDraft.UI.ViewModels;
 public sealed class CollectionsTreeViewModel : ViewModelBase
 {
     private const string NewCollectionName = "New collection";
+    private const string DifferentParentMessage = "Only items in the same folder can be selected together.";
 
     private readonly ICollectionService _collections;
     private readonly IFolderService _folders;
@@ -24,11 +26,9 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     private readonly RelayCommand _renameSelectedCommand;
     private readonly AsyncRelayCommand _deleteSelectedCommand;
     private readonly RelayCommand _openSelectedCommand;
-    private HashSet<Guid> _expandedIds = [];
+    private readonly TreeExpansionState _expansion = new();
     private IReadOnlyList<Collection> _allCollections = [];
-    private bool _isShownFiltered;
     private bool _isFilteredEmpty;
-    private TreeNodeViewModel? _selectedNode;
     private string _statusMessage = string.Empty;
 
     public CollectionsTreeViewModel(
@@ -45,11 +45,12 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         _confirmations = confirmations;
         Search = new SearchViewModel(ApplySearchAsync);
         _newCollectionCommand = new AsyncRelayCommand(CreateCollectionAsync, () => true);
-        _newFolderCommand = new AsyncRelayCommand(CreateFolderInSelectedAsync, () => SelectedNode is not null);
-        _newRequestCommand = new AsyncRelayCommand(CreateRequestInSelectedAsync, () => SelectedNode is not null);
+        _newFolderCommand = new AsyncRelayCommand(CreateFolderInSelectedAsync, HasOnePlaceToCreateIn);
+        _newRequestCommand = new AsyncRelayCommand(CreateRequestInSelectedAsync, HasOnePlaceToCreateIn);
         _renameSelectedCommand = new RelayCommand(RenameSelected, () => true);
         _deleteSelectedCommand = new AsyncRelayCommand(DeleteSelectedAsync, () => true);
         _openSelectedCommand = new RelayCommand(OpenSelected, () => true);
+        Selection.PropertyChanged += OnSelectionChanged;
     }
 
     public event Action<Guid>? RequestOpenRequested;
@@ -77,17 +78,13 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         private set => SetProperty(ref _isFilteredEmpty, value);
     }
 
+    public TreeSelection Selection { get; } = new();
+
+    // The primary row of the selection, which toolbar and keyboard actions start from.
     public TreeNodeViewModel? SelectedNode
     {
-        get => _selectedNode;
-        set
-        {
-            if (SetProperty(ref _selectedNode, value))
-            {
-                _newFolderCommand.RaiseCanExecuteChanged();
-                _newRequestCommand.RaiseCanExecuteChanged();
-            }
-        }
+        get => Selection.Primary;
+        set => Selection.Primary = value;
     }
 
     // Whether there is any collection, even if a filter hides all of them.
@@ -114,23 +111,21 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
     public ICommand NewCollectionCommand => _newCollectionCommand;
 
-    // The toolbar buttons create inside the selected node (next to it, for a request). They need a selection.
+    // The toolbar buttons create inside the selected node (next to it, for a request). They need one selected row.
     public ICommand NewFolderCommand => _newFolderCommand;
 
     public ICommand NewRequestCommand => _newRequestCommand;
 
-    // Keyboard shortcuts act on the selected node. They do nothing when nothing is selected.
+    // Keyboard shortcuts act on the selection and do nothing without one. Of the three, only Delete works on several rows.
     public ICommand RenameSelectedCommand => _renameSelectedCommand;
 
     public ICommand DeleteSelectedCommand => _deleteSelectedCommand;
 
     public ICommand OpenSelectedCommand => _openSelectedCommand;
 
-    // While a filter is applied every node is open, so the matches can be seen. The open nodes the user chose are kept
-    // aside and come back when the filter is cleared.
     public bool WasExpanded(Guid id)
     {
-        return Search.IsActive || _expandedIds.Contains(id);
+        return _expansion.IsExpanded(id, Search.IsActive);
     }
 
     // A node that is shown. A request the filter hides has none.
@@ -153,7 +148,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             parent.IsExpanded = true;
         }
 
-        SelectedNode = node;
+        Selection.SelectOnly(node);
         NodeRevealed?.Invoke(node);
         return node;
     }
@@ -169,28 +164,31 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         return CollectionSet.FindRequest(_allCollections, requestId)?.Name;
     }
 
-    // The selected node is kept after the reload, and kept visible even if the filter does not match it. That is what
-    // the user has just created, renamed or saved.
+    // The node with the id is selected after the reload, and kept visible even if the filter does not match it. That is
+    // what the user has just created, renamed or saved.
     public Task ReloadAsync(Guid? selectId = null, Guid? expandId = null)
     {
-        return LoadAsync(selectId, expandId, selectId);
+        return ReloadSelectingAsync(selectId is { } id ? [id] : [], expandId);
     }
 
+    private Task ReloadSelectingAsync(IReadOnlyList<Guid> selectIds, Guid? expandId)
+    {
+        return LoadAsync(selectIds, expandId, selectIds.ToHashSet());
+    }
+
+    // The selected rows stay selected, as far as the filter shows them.
     private Task ApplySearchAsync()
     {
-        return LoadAsync(SelectedNode?.Id, null, null);
+        var selectedIds = Selection.InTreeOrder().Select(node => node.Id).ToList();
+        return LoadAsync(selectedIds, null, new HashSet<Guid>());
     }
 
-    private async Task LoadAsync(Guid? selectId, Guid? expandId, Guid? keepVisibleId)
+    private async Task LoadAsync(IReadOnlyList<Guid> selectIds, Guid? expandId, IReadOnlySet<Guid> keepVisibleIds)
     {
-        if (!_isShownFiltered)
-        {
-            _expandedIds = AllNodes().Where(node => node.IsExpanded).Select(node => node.Id).ToHashSet();
-        }
-
+        _expansion.Capture(AllNodes());
         if (expandId is { } parentId)
         {
-            _expandedIds.Add(parentId);
+            _expansion.Expand(parentId);
         }
 
         var loaded = await _collections.ListAsync(CancellationToken.None);
@@ -201,15 +199,16 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         }
 
         _allCollections = loaded.Value!;
+        Selection.SelectOnly(null);
         Roots.Clear();
-        foreach (var collection in CollectionSearch.Apply(_allCollections, Search.Filter, keepVisibleId))
+        foreach (var collection in CollectionSearch.Apply(_allCollections, Search.Filter, keepVisibleIds))
         {
             Roots.Add(new CollectionNodeViewModel(this, collection));
         }
 
-        _isShownFiltered = Search.IsActive;
+        _expansion.Shown(Search.IsActive);
         IsFilteredEmpty = Search.IsActive && Roots.Count == 0;
-        SelectedNode = selectId is { } id ? AllNodes().FirstOrDefault(node => node.Id == id) : null;
+        Selection.Select(AllNodes().Where(node => selectIds.Contains(node.Id)).ToList());
         StatusMessage = string.Empty;
         TreeChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -217,6 +216,44 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     public void OpenRequest(Guid requestId)
     {
         RequestOpenRequested?.Invoke(requestId);
+    }
+
+    // Ctrl+click and Ctrl+Space.
+    public void ToggleSelection(TreeNodeViewModel node)
+    {
+        ReportIgnoredSelection(Selection.Toggle(node));
+    }
+
+    // Shift+click.
+    public void SelectRange(TreeNodeViewModel node)
+    {
+        ReportIgnoredSelection(Selection.SelectRange(node));
+    }
+
+    // A press on a row that was released without a drag. A selected row becomes the only one, and with the single-click
+    // setting on, a request is opened.
+    public void ClickRow(TreeNodeViewModel node)
+    {
+        if (Selection.Contains(node))
+        {
+            Selection.SelectOnly(node);
+        }
+
+        if (OpensOnSingleClick && node is RequestNodeViewModel)
+        {
+            OpenRequest(node.Id);
+        }
+    }
+
+    // The menu for a row. A row that is not selected becomes the only selected one; on a selected row all stay.
+    public TreeMenu OpenMenu(TreeNodeViewModel row)
+    {
+        if (!Selection.Contains(row))
+        {
+            Selection.SelectOnly(row);
+        }
+
+        return new TreeMenu(row, Selection.IsMultiple, _deleteSelectedCommand);
     }
 
     // Enter commits like leaving the box does. After the name of a new request it also asks for the URL, whether the
@@ -268,24 +305,9 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     }
 
     // Nothing is deleted unless the user confirms. Open tabs of a deleted request are closed by the window.
-    public async Task DeleteAsync(TreeNodeViewModel node)
+    public Task DeleteAsync(TreeNodeViewModel node)
     {
-        var confirmed = await _confirmations.ConfirmAsync(
-            ConfirmationRequest.Delete($"Delete '{node.Name}'? Its contents and any unsaved edits in open tabs are lost. This cannot be undone."),
-            CancellationToken.None);
-        if (!confirmed)
-        {
-            return;
-        }
-
-        var result = await DeleteNodeAsync(node);
-        if (!result.IsSuccess)
-        {
-            StatusMessage = ErrorMessageFormatter.Format(result.Error!);
-            return;
-        }
-
-        await ReloadAsync();
+        return DeleteAfterConfirmationAsync([node.Name], () => DeleteNodeAsync(node));
     }
 
     public async Task CreateFolderAsync(TreeNodeViewModel parent)
@@ -327,38 +349,41 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         await ReloadAsync(result.Value);
     }
 
-    public async Task MoveAsync(TreeNodeViewModel source, TreeNodeViewModel target, DropPosition position)
+    // The sources share one parent and are in tree order. After the move they are selected.
+    public async Task MoveAsync(IReadOnlyList<TreeNodeViewModel> sources, TreeNodeViewModel target, DropPosition position)
     {
-        if (source.Id == target.Id)
+        if (sources.Contains(target))
         {
             return;
         }
 
-        if (source is CollectionNodeViewModel)
+        if (sources.Any(source => source.IsCollection))
         {
             StatusMessage = "Collections cannot be moved.";
             return;
         }
 
-        if (DropPlanner.Plan(source, target, position) is not { } plan)
+        if (DropPlanner.Plan(sources, target, position) is not { } plan)
         {
             return;
         }
 
-        var result = await _tree.MoveAsync(source.Id, plan.TargetFolderId, plan.BeforeNodeId, CancellationToken.None);
+        var ids = sources.Select(source => source.Id).ToList();
+        var move = new NodeMove(ids, plan.TargetFolderId, plan.BeforeFolderId, plan.BeforeRequestId);
+        var result = await _tree.MoveAsync(move, CancellationToken.None);
         if (!result.IsSuccess)
         {
             StatusMessage = ErrorMessageFormatter.Format(result.Error!);
             return;
         }
 
-        await ReloadAsync(source.Id, plan.ExpandId);
+        await ReloadSelectingAsync(ids, plan.ExpandId);
     }
 
     // The keys also reach the tree while a rename box has focus, where Delete and Enter belong to the box.
     private void RenameSelected()
     {
-        if (SelectedNode is { IsEditing: false } node)
+        if (!Selection.IsMultiple && SelectedNode is { IsEditing: false } node)
         {
             node.BeginRename();
         }
@@ -366,18 +391,74 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
     private async Task DeleteSelectedAsync()
     {
-        if (SelectedNode is { IsEditing: false } node)
+        if (Selection.IsMultiple)
+        {
+            await DeleteSeveralAsync(Selection.InTreeOrder());
+        }
+        else if (SelectedNode is { IsEditing: false } node)
         {
             await DeleteAsync(node);
         }
     }
 
+    private Task DeleteSeveralAsync(IReadOnlyList<TreeNodeViewModel> nodes)
+    {
+        var names = nodes.Select(node => node.Name).ToList();
+        var ids = nodes.Select(node => node.Id).ToList();
+        return DeleteAfterConfirmationAsync(names, () => _tree.DeleteAsync(ids, CancellationToken.None));
+    }
+
+    private async Task DeleteAfterConfirmationAsync(IReadOnlyList<string> names, Func<Task<Result>> delete)
+    {
+        var confirmed = await _confirmations.ConfirmAsync(
+            ConfirmationRequest.Delete(DeleteQuestion.For(names)),
+            CancellationToken.None);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        var result = await delete();
+        if (!result.IsSuccess)
+        {
+            StatusMessage = ErrorMessageFormatter.Format(result.Error!);
+            return;
+        }
+
+        await ReloadAsync();
+    }
+
     private void OpenSelected()
     {
-        if (SelectedNode is RequestNodeViewModel { IsEditing: false } request)
+        if (!Selection.IsMultiple && SelectedNode is RequestNodeViewModel { IsEditing: false } request)
         {
             OpenRequest(request.Id);
         }
+    }
+
+    private bool HasOnePlaceToCreateIn()
+    {
+        return SelectedNode is not null && !Selection.IsMultiple;
+    }
+
+    private void ReportIgnoredSelection(bool isAccepted)
+    {
+        if (!isAccepted)
+        {
+            StatusMessage = DifferentParentMessage;
+        }
+    }
+
+    private void OnSelectionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Only for a new primary row: the tree collapses its selection to that row each time it is told about it.
+        if (e.PropertyName == nameof(TreeSelection.Primary))
+        {
+            RaisePropertyChanged(nameof(SelectedNode));
+        }
+
+        _newFolderCommand.RaiseCanExecuteChanged();
+        _newRequestCommand.RaiseCanExecuteChanged();
     }
 
     private async Task CreateFolderInSelectedAsync()

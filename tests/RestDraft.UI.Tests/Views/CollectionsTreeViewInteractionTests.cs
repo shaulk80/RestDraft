@@ -11,6 +11,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NUnit.Framework;
+using RestDraft.Application.Collections;
 using RestDraft.Domain.Collections;
 using RestDraft.Domain.Results;
 using RestDraft.UI.Behaviors;
@@ -496,15 +497,14 @@ public class CollectionsTreeViewInteractionTests
         var folders = FolderNames.Select(name => TreeFixtures.CreateFolder(name)).ToList();
         var root = new Folder(rootId, string.Empty, folders, []);
         var sidebar = await OpenSidebarAsync([new Collection(Guid.NewGuid(), "Shop", root)]);
-        A.CallTo(() => _fixtures.Tree.MoveAsync(A<Guid>._, A<Guid>._, A<Guid?>._, A<CancellationToken>._))
-            .Returns(Task.FromResult(Result.Success()));
+        var moves = RecordMoves();
         ClickExpander(sidebar.Roots[0]);
         var dragged = sidebar.Roots[0].Children[2];
         var target = sidebar.Roots[0].Children[0];
         var next = sidebar.Roots[0].Children[1];
         var header = FindItem(target).GetVisualDescendants().OfType<Grid>().First(grid => grid.Name == "PART_Header");
         var point = header.TranslatePoint(new Point(60, header.Bounds.Height * fraction), _window)!.Value;
-        var transfer = DragTransfer.Create(CollectionsTreeView.NodeFormat, dragged);
+        var transfer = DragTransfer.Create(TreeDragDrop.NodesFormat, new DraggedNodes(dragged, [dragged]));
         var indicator = _view.GetVisualDescendants().OfType<Border>().First(border => border.Name == "DropIndicatorBorder");
 
         _window.DragDrop(point, RawDragEventType.DragEnter, transfer, DragDropEffects.Move, RawInputModifiers.None);
@@ -529,7 +529,19 @@ public class CollectionsTreeViewInteractionTests
             expectedBefore = fraction < 0.5 ? target.Id : next.Id;
         }
 
-        A.CallTo(() => _fixtures.Tree.MoveAsync(dragged.Id, expectedFolder, expectedBefore, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        var move = moves.Single();
+        Assert.That(move.NodeIds, Is.EqualTo(new[] { dragged.Id }));
+        Assert.That(move.TargetFolderId, Is.EqualTo(expectedFolder));
+        Assert.That(move.BeforeFolderId, Is.EqualTo(expectedBefore));
+    }
+
+    private List<NodeMove> RecordMoves()
+    {
+        var moves = new List<NodeMove>();
+        A.CallTo(() => _fixtures.Tree.MoveAsync(A<NodeMove>._, A<CancellationToken>._))
+            .Invokes((NodeMove move, CancellationToken _) => moves.Add(move))
+            .Returns(Task.FromResult(Result.Success()));
+        return moves;
     }
 
     private async Task<TextBox> StartRenamingAlphaAsync()
@@ -621,7 +633,7 @@ public class CollectionsTreeViewInteractionTests
     private bool MenuOpenFor(TreeNodeViewModel node)
     {
         var popup = _view.GetLogicalDescendants().OfType<Popup>().Single();
-        return popup.IsOpen && ReferenceEquals(popup.DataContext, node);
+        return popup.IsOpen && popup.DataContext is TreeMenu menu && ReferenceEquals(menu.Row, node);
     }
 
     private TreeViewItem FindItem(TreeNodeViewModel node)

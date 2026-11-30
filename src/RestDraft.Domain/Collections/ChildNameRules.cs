@@ -27,10 +27,24 @@ public static class ChildNameRules
         var trimmed = name.Trim();
         if (IsTaken(trimmed, ChildNames(parent, renamingId).ToList()))
         {
-            return Result.Failure(ResultErrors.Validation($"A folder or request named '{trimmed}' already exists here."));
+            return NamesTaken([trimmed]);
         }
 
         return Result.Success();
+    }
+
+    // Whether folders and requests with these names can all be added to the folder. The error names those that cannot.
+    public static Result ValidateNewChildren(IReadOnlyList<string> names, Folder parent)
+    {
+        var clashes = ClashingNames(names, parent);
+        return clashes.Count == 0 ? Result.Success() : NamesTaken(clashes);
+    }
+
+    // The names among these that the folder already uses for one of its folders or requests.
+    public static IReadOnlyList<string> ClashingNames(IReadOnlyList<string> names, Folder parent)
+    {
+        var taken = ChildNames(parent, null).ToList();
+        return names.Where(name => IsTaken(name, taken)).ToList();
     }
 
     public static string NextAvailableName(string baseName, Folder parent)
@@ -58,6 +72,14 @@ public static class ChildNameRules
     public static string NewFolderName(Folder parent)
     {
         return NextAvailableName(NewFolderBaseName, parent);
+    }
+
+    private static Result NamesTaken(IReadOnlyList<string> names)
+    {
+        var message = names.Count == 1
+            ? $"A folder or request named {NameList.Describe(names)} already exists here."
+            : $"Folders or requests named {NameList.Describe(names)} already exist here.";
+        return Result.Failure(ResultErrors.Validation(message));
     }
 
     private static bool IsTaken(string name, IReadOnlyCollection<string> takenNames)

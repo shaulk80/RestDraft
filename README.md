@@ -11,6 +11,7 @@ RestDraft - a REST API client. A desktop application for Windows and Linux (x64)
 - Responses show status, timing, size, headers, and a body that can be viewed pretty-printed or raw. Large bodies are kept on disk, and the first 1 MB is shown.
 - Search in the response: Ctrl+F in the response body opens a panel above it, with Match case and Whole word. All matches are highlighted, F3 and Shift+F3 step through them, and Escape closes the panel with the current match selected. Each tab keeps its own search. Only the shown text is searched, so for a large body only the preview.
 - Collections with folders and subfolders. Drag and drop to move and reorder folders and requests. A new request is named in the tree as soon as it is created, and Enter or Escape then moves on to its URL.
+- Several folders and requests at once. Ctrl+click adds or removes an item and Shift+click selects a range, among the items of one folder (collections stay single). Drag any selected item to move them all, or press Delete to delete them after one question. A move that would give the target two items with one name moves nothing and names them.
 - View > Track active request selects the request of the active tab in the Collections tree, opening the folders above it. It is off by default and remembered.
 - Filter for the Collections tree and for the History, from the funnel button at the left of the top bar: text (names and URLs), method, and optionally the request bodies. Each tab keeps its own filter, and the funnel is filled while one is applied.
 - History of every request that was sent, with search and restore. History keeps the URL as you typed it, with `{{placeholders}}`, so secret values never reach it.
@@ -120,7 +121,9 @@ This program will not transfer any information to other networked systems unless
 | Enter / Shift+Enter | In the search box of the response: next / previous match |
 | Esc | While the search panel of the response is open, in the panel or the response body: close it and select the current match |
 | Ctrl+Tab / Ctrl+Shift+Tab | Switch the request tabs in the order they were last used. Keep Ctrl down to go further back. Other tabs (Collections, History, Body, Params, and so on) are not affected |
-| F2 / Delete / Enter | In the Collections tree: rename, delete, or open the selected item |
+| F2 / Delete / Enter | In the Collections tree: rename, delete, or open the selected item. With several items selected, only Delete works |
+| Ctrl+click / Shift+click | In the Collections tree: add or remove an item of the selection / select the items from the last one clicked without Shift. Only items of the same folder |
+| Ctrl+A / Ctrl+Space | In the Collections tree: select all items beside the selected one / add or remove the focused item |
 | Shift+F10 or the Menu key | In the Collections tree: open the context menu. Esc closes it |
 | Esc / Shift+Esc | In a text editor (request or response body): move focus to the next / previous control. Tab types a tab character there. In the response body with the search panel open, Esc closes the panel first |
 | Esc / Enter | In dialogs: cancel / confirm (Enter does not confirm a delete) |
