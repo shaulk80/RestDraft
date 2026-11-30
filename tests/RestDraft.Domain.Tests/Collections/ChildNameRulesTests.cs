@@ -30,6 +30,17 @@ public class ChildNameRulesTests
         Assert.That(result.IsSuccess, Is.EqualTo(isValid));
     }
 
+    [TestCase("Admin,Guests", "")]
+    [TestCase("Admin,users", "'users'")]
+    [TestCase(" Orders ,Users", "' Orders ' and 'Users'")]
+    public void ValidateNewChildrenRefusesAndNamesTheNamesThatAreTaken(string names, string named)
+    {
+        var result = ChildNameRules.ValidateNewChildren(names.Split(','), CreateParent());
+
+        Assert.That(result.IsSuccess, Is.EqualTo(named.Length == 0));
+        Assert.That(result.Error?.Message ?? string.Empty, Does.Contain(named));
+    }
+
     [Test]
     public void ValidateChildNameAllowsKeepingTheNameOfTheItemBeingRenamed()
     {

@@ -117,6 +117,16 @@ public class FolderTreeTests
     }
 
     [Test]
+    public void RemoveChildrenTakesFoldersAndRequestsOutOfOneFolder()
+    {
+        var root = FolderTree.RemoveChildren(CreateRoot(), RootId, new HashSet<Guid> { BetaId, RootRequestId, FirstRequestId });
+
+        Assert.That(root.Folders.Select(folder => folder.Name), Is.EqualTo(AlphaOnly));
+        Assert.That(root.Requests, Is.Empty);
+        Assert.That(FolderTree.FindRequest(root, FirstRequestId), Is.Not.Null, "a request of another folder stays");
+    }
+
+    [Test]
     public void InsertFolderPlacesFolderBeforeSibling()
     {
         var child = new Folder(Guid.NewGuid(), "Delta", [], []);
