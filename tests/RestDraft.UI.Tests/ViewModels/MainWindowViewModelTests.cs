@@ -80,6 +80,25 @@ public class MainWindowViewModelTests
         Assert.That(_window.TabStrip.SelectedTab, Is.Null);
     }
 
+    [Test]
+    public async Task DeletingSeveralRequestsClosesTheirTabs()
+    {
+        var logout = new RequestDefinition { Id = Guid.NewGuid(), Name = "Logout" };
+        var users = _fixtures.Users with { Requests = [_fixtures.Login, logout] };
+        var emptied = users with { Requests = [] };
+        _fixtures.SetCollections([_fixtures.Shop with { Root = _fixtures.Root with { Folders = [users] } }]);
+        A.CallTo(() => _fixtures.Tree.DeleteAsync(A<IReadOnlyList<Guid>>._, A<CancellationToken>._))
+            .Invokes(() => _fixtures.SetCollections([_fixtures.Shop with { Root = _fixtures.Root with { Folders = [emptied] } }]))
+            .Returns(Task.FromResult(Result.Success()));
+        await _window.Sidebar.ReloadAsync();
+        await _window.OpenRequestAsync(_fixtures.Login.Id);
+        _window.Sidebar.Selection.Select([_window.Sidebar.FindRequest(_fixtures.Login.Id)!, _window.Sidebar.FindRequest(logout.Id)!]);
+
+        _window.Sidebar.DeleteSelectedCommand.Execute(null);
+
+        Assert.That(_window.TabStrip.Tabs, Is.Empty);
+    }
+
     // A search hides requests from the tree. It must not close the tabs of the hidden ones, unsaved edits included.
     [Test]
     public async Task SearchThatHidesARequestKeepsItsTabOpen()

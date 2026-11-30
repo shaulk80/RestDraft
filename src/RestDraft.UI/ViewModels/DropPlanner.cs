@@ -1,16 +1,17 @@
 namespace RestDraft.UI.ViewModels;
 
-// Turns "this node was dropped before, inside or after that row" into the arguments of a move.
+// Turns "these nodes were dropped before, inside or after that row" into the arguments of a move.
 // A folder keeps its subfolders in front of its requests, so a folder never goes between requests and a request
 // never goes above a folder: a drop next to a node of the other kind lands at the edge of its own kind.
 public static class DropPlanner
 {
-    // False when the target is the node itself or lies inside it: a node cannot be dropped into its own subtree.
-    public static bool CanDrop(TreeNodeViewModel source, TreeNodeViewModel target)
+    // False when the target is one of the dragged nodes or lies inside one: nothing can be dropped onto the selection
+    // or into its subtrees.
+    public static bool CanDrop(IReadOnlyList<TreeNodeViewModel> sources, TreeNodeViewModel target)
     {
         for (var node = target; node is not null; node = node.Parent)
         {
-            if (ReferenceEquals(node, source))
+            if (sources.Contains(node))
             {
                 return false;
             }
@@ -19,76 +20,87 @@ public static class DropPlanner
         return true;
     }
 
-    // Null when the drop would leave the node where it is.
-    public static DropPlan? Plan(TreeNodeViewModel source, TreeNodeViewModel target, DropPosition position)
+    // Null when the drop is not allowed, or would leave every node where it is.
+    public static DropPlan? Plan(IReadOnlyList<TreeNodeViewModel> sources, TreeNodeViewModel target, DropPosition position)
     {
-        var parent = target.Parent;
-        if (parent is null || (position == DropPosition.Inside && target.CanContainChildren))
-        {
-            return new DropPlan(target.DropFolderId, null, target.Id);
-        }
-
-        var siblings = parent.Children.Where(sibling => sibling.IsRequest == source.IsRequest).ToList();
-        var anchor = FindAnchor(source, target, position, siblings);
-        if (ReferenceEquals(anchor, source) || KeepsOrder(source, parent, anchor, siblings))
+        if (!CanDrop(sources, target))
         {
             return null;
         }
 
-        return new DropPlan(parent.DropFolderId, anchor?.Id, parent.Id);
+        var parent = target.Parent;
+        if (parent is null || (position == DropPosition.Inside && target.CanContainChildren))
+        {
+            return PlanInto(sources, target, null, null);
+        }
+
+        var folderAnchor = FindAnchor(sources, parent, target, position, isRequest: false);
+        var requestAnchor = FindAnchor(sources, parent, target, position, isRequest: true);
+        return PlanInto(sources, parent, folderAnchor, requestAnchor);
     }
 
-    // The sibling of the dragged kind that the node goes in front of; null puts it last.
+    private static DropPlan? PlanInto(
+        IReadOnlyList<TreeNodeViewModel> sources,
+        TreeNodeViewModel container,
+        TreeNodeViewModel? folderAnchor,
+        TreeNodeViewModel? requestAnchor)
+    {
+        var keepsOrder = sources.All(source => ReferenceEquals(source.Parent, container))
+            && KeepsOrder(sources, container, folderAnchor, isRequest: false)
+            && KeepsOrder(sources, container, requestAnchor, isRequest: true);
+        if (keepsOrder)
+        {
+            return null;
+        }
+
+        return new DropPlan(container.DropFolderId, folderAnchor?.Id, requestAnchor?.Id, container.Id);
+    }
+
+    // The sibling that the dragged nodes of one kind go in front of; null puts them last. It is never a dragged node.
+    // Beside a node of the other kind, requests go in front of the requests and folders behind the folders.
     private static TreeNodeViewModel? FindAnchor(
-        TreeNodeViewModel source,
+        IReadOnlyList<TreeNodeViewModel> sources,
+        TreeNodeViewModel parent,
         TreeNodeViewModel target,
         DropPosition position,
-        List<TreeNodeViewModel> siblings)
+        bool isRequest)
     {
-        if (target.IsRequest != source.IsRequest)
+        if (!sources.Any(source => source.IsRequest == isRequest))
         {
-            return FirstRequest(source, siblings);
+            return null;
         }
 
-        if (position == DropPosition.Before)
+        var siblings = SiblingsOfKind(parent, isRequest);
+        var start = 0;
+        if (target.IsRequest == isRequest)
         {
-            return target;
+            start = siblings.IndexOf(target) + (position == DropPosition.Before ? 0 : 1);
+        }
+        else if (!isRequest)
+        {
+            return null;
         }
 
-        var next = siblings.IndexOf(target) + 1;
-        if (next < siblings.Count)
-        {
-            return siblings[next];
-        }
-
-        return null;
+        return siblings.Skip(start).FirstOrDefault(sibling => !sources.Contains(sibling));
     }
 
-    // A request dropped beside a folder goes in front of the requests; a folder beside a request goes behind the folders.
-    private static TreeNodeViewModel? FirstRequest(TreeNodeViewModel source, List<TreeNodeViewModel> siblings)
-    {
-        if (source.IsRequest && siblings.Count > 0)
-        {
-            return siblings[0];
-        }
-
-        return null;
-    }
-
+    // Whether moving the dragged nodes of one kind in front of the anchor gives the order the container has now.
     private static bool KeepsOrder(
-        TreeNodeViewModel source,
-        TreeNodeViewModel parent,
+        IReadOnlyList<TreeNodeViewModel> sources,
+        TreeNodeViewModel container,
         TreeNodeViewModel? anchor,
-        List<TreeNodeViewModel> siblings)
+        bool isRequest)
     {
-        if (!ReferenceEquals(source.Parent, parent))
-        {
-            return false;
-        }
+        var siblings = SiblingsOfKind(container, isRequest);
+        var moved = siblings.Where(sibling => sources.Contains(sibling)).ToList();
+        var result = siblings.Except(moved).ToList();
+        var insertAt = anchor is null ? result.Count : result.IndexOf(anchor);
+        result.InsertRange(insertAt, moved);
+        return result.SequenceEqual(siblings);
+    }
 
-        var others = siblings.Where(sibling => !ReferenceEquals(sibling, source)).ToList();
-        var insertAt = anchor is null ? others.Count : others.IndexOf(anchor);
-        others.Insert(insertAt, source);
-        return others.SequenceEqual(siblings);
+    private static List<TreeNodeViewModel> SiblingsOfKind(TreeNodeViewModel parent, bool isRequest)
+    {
+        return parent.Children.Where(child => child.IsRequest == isRequest).ToList();
     }
 }

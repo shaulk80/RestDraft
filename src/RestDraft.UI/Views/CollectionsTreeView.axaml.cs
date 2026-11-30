@@ -10,6 +10,7 @@ namespace RestDraft.UI.Views;
 public partial class CollectionsTreeView : UserControl
 {
     private readonly TreeContextMenu _contextMenu;
+    private readonly TreeSelectionInput _selectionInput;
     private readonly TreeDragDrop _dragDrop;
     private CollectionsTreeViewModel? _revealingViewModel;
 
@@ -17,6 +18,7 @@ public partial class CollectionsTreeView : UserControl
     {
         InitializeComponent();
         _contextMenu = new TreeContextMenu(this, Tree, MenuPopup, MenuItems, () => ViewModel);
+        _selectionInput = new TreeSelectionInput(Tree, () => ViewModel);
         _dragDrop = new TreeDragDrop(this, () => ViewModel, new DropIndicator(DropIndicatorBorder, ContentGrid));
         AddHandler(DoubleTappedEvent, OnDoubleTapped);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
@@ -45,7 +47,7 @@ public partial class CollectionsTreeView : UserControl
         Dispatcher.UIThread.Post(() => Tree.TreeContainerFromItem(node)?.BringIntoView(), DispatcherPriority.Background);
     }
 
-    // Delete deletes the selected node, except in the rename box, where it is an editing key (a KeyBinding on the
+    // Delete deletes the selected rows, except in the rename box, where it is an editing key (a KeyBinding on the
     // tree would take it from the box).
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
@@ -56,10 +58,12 @@ public partial class CollectionsTreeView : UserControl
         }
     }
 
-    // With the single-click setting on, the first click has opened the request already.
+    // With the single-click setting on, the first click has opened the request already. Quick Ctrl or Shift clicks only
+    // change the selection.
     private void OnDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (ViewModel is { OpensOnSingleClick: false } viewModel && TreeRows.NodeOf(e.Source) is RequestNodeViewModel request)
+        var changesSelection = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift)) != 0;
+        if (!changesSelection && ViewModel is { OpensOnSingleClick: false } viewModel && TreeRows.NodeOf(e.Source) is RequestNodeViewModel request)
         {
             viewModel.OpenRequest(request.Id);
         }

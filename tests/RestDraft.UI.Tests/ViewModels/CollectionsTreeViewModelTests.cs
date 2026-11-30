@@ -182,16 +182,21 @@ public class CollectionsTreeViewModelTests
     [Test]
     public async Task MoveRequestOntoFolderMovesItIntoThatFolder()
     {
+        var archive = TreeFixtures.CreateFolder("Archive");
+        _fixtures.SetCollections([_fixtures.Shop with { Root = _fixtures.Root with { Folders = [_fixtures.Users, archive] } }]);
         var sidebar = _fixtures.CreateSidebar();
         await sidebar.ReloadAsync();
         var source = sidebar.FindRequest(_fixtures.Login.Id)!;
-        var target = sidebar.Roots[0].Children.OfType<FolderNodeViewModel>().Single();
-        A.CallTo(() => _fixtures.Tree.MoveAsync(A<Guid>._, A<Guid>._, A<Guid?>._, A<CancellationToken>._))
+        var target = sidebar.Roots[0].Children.Single(node => node.Id == archive.Id);
+        A.CallTo(() => _fixtures.Tree.MoveAsync(A<NodeMove>._, A<CancellationToken>._))
             .Returns(Task.FromResult(Result.Success()));
 
-        await sidebar.MoveAsync(source, target, DropPosition.Inside);
+        await sidebar.MoveAsync([source], target, DropPosition.Inside);
 
-        A.CallTo(() => _fixtures.Tree.MoveAsync(_fixtures.Login.Id, target.Id, null, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => _fixtures.Tree.MoveAsync(
+                A<NodeMove>.That.Matches(move => move.NodeIds.Single() == _fixtures.Login.Id && move.TargetFolderId == target.Id),
+                A<CancellationToken>._))
+            .MustHaveHappenedOnceExactly();
     }
 
     [Test]
@@ -202,9 +207,9 @@ public class CollectionsTreeViewModelTests
         var collection = sidebar.Roots[0];
         var target = sidebar.Roots[0].Children.OfType<FolderNodeViewModel>().Single();
 
-        await sidebar.MoveAsync(collection, target, DropPosition.Inside);
+        await sidebar.MoveAsync([collection], target, DropPosition.Inside);
 
         Assert.That(sidebar.StatusMessage, Is.EqualTo("Collections cannot be moved."));
-        A.CallTo(() => _fixtures.Tree.MoveAsync(A<Guid>._, A<Guid>._, A<Guid?>._, A<CancellationToken>._)).MustNotHaveHappened();
+        A.CallTo(() => _fixtures.Tree.MoveAsync(A<NodeMove>._, A<CancellationToken>._)).MustNotHaveHappened();
     }
 }

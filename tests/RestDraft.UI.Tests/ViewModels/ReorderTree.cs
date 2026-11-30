@@ -41,6 +41,17 @@ internal sealed class ReorderTree
         return Flatten(Sidebar.Roots).First(node => node.Name == name);
     }
 
+    // The nodes with these names, written as "F1,R2".
+    public List<TreeNodeViewModel> Nodes(string names)
+    {
+        return names.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Node).ToList();
+    }
+
+    public Guid? IdOrNull(string? name)
+    {
+        return name is null ? null : Node(name).Id;
+    }
+
     private static RequestDefinition Request(string name)
     {
         return new RequestDefinition { Id = Guid.NewGuid(), Name = name };

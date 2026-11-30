@@ -9,7 +9,7 @@ using RestDraft.UI.ViewModels;
 
 namespace RestDraft.UI.Behaviors;
 
-// The context menu of the collections tree. A right press on a row, or Shift+F10 or the Menu key on the selected row,
+// The context menu of the collections tree. A right press on a row, or Shift+F10 or the Menu key on a selected row,
 // opens it. Escape, a menu item or a press anywhere else closes it.
 public sealed class TreeContextMenu
 {
@@ -73,8 +73,11 @@ public sealed class TreeContextMenu
             return;
         }
 
+        // Kept from the tree, which would add the row to the selection on a Ctrl+press.
         if (TreeRows.NodeOf(e.Source) is { IsEditing: false } node)
         {
+            e.Handled = true;
+            TreeRows.Focus(e.Source);
             Open(node, e.Source as Control);
         }
     }
@@ -85,8 +88,8 @@ public sealed class TreeContextMenu
         _tree.Focus();
     }
 
-    // Escape closes the menu and returns to the tree. Shift+F10 and the Menu key open it for the
-    // selected node, as on any Windows list.
+    // Escape closes the menu and returns to the tree. Shift+F10 and the Menu key open it for the focused row when that
+    // is selected, else for the primary row, as on any Windows list.
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && _popup.IsOpen)
@@ -98,11 +101,26 @@ public sealed class TreeContextMenu
         }
 
         var opensMenu = e.Key == Key.Apps || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift);
-        if (opensMenu && _viewModel()?.SelectedNode is { IsEditing: false } node)
+        if (opensMenu && SelectedRowFor(e.Source) is { IsEditing: false } node)
         {
             e.Handled = true;
-            Open(node, _tree.ContainerFromItem(node), focusMenu: true);
+            Open(node, _tree.TreeContainerFromItem(node), focusMenu: true);
         }
+    }
+
+    private TreeNodeViewModel? SelectedRowFor(object? focused)
+    {
+        if (_viewModel() is not { } viewModel)
+        {
+            return null;
+        }
+
+        if (TreeRows.NodeOf(focused) is { } node && viewModel.Selection.Contains(node))
+        {
+            return node;
+        }
+
+        return viewModel.SelectedNode;
     }
 
     // The menu covers the rows below the pointer. A right-press on one of those rows must still select
@@ -131,9 +149,8 @@ public sealed class TreeContextMenu
             return;
         }
 
-        viewModel.SelectedNode = node;
         _popup.IsOpen = false;
-        _popup.DataContext = node;
+        _popup.DataContext = viewModel.OpenMenu(node);
         _popup.PlacementTarget = target ?? _view;
         _popup.IsOpen = true;
         if (focusMenu)

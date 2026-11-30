@@ -1,21 +1,20 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using RestDraft.UI.ViewModels;
 
 namespace RestDraft.UI.Behaviors;
 
-// Lets the user drag a node of the collections tree to a new place. A press on a row that moves a few pixels starts the
-// drag. A press that is released before that is a click, which opens a request when single-click opening is on.
+// Lets the user drag rows of the collections tree to a new place. A press on a row that moves a few pixels starts the
+// drag, of the whole selection when the row is part of one. A press that is released before that is a click. A press
+// with Ctrl or Shift changes the selection, so it is neither.
 public sealed class TreeDragDrop
 {
-    public static readonly DataFormat<TreeNodeViewModel> NodeFormat = DataFormat.CreateInProcessFormat<TreeNodeViewModel>("RestDraft.TreeNode");
+    public static readonly DataFormat<DraggedNodes> NodesFormat = DataFormat.CreateInProcessFormat<DraggedNodes>("RestDraft.TreeNodes");
 
     private readonly Control _view;
     private readonly Func<CollectionsTreeViewModel?> _viewModel;
-    private readonly DragStarter<TreeNodeViewModel> _drag = new(NodeFormat);
+    private readonly DragStarter<DraggedNodes> _drag = new(NodesFormat);
     private readonly DropIndicator _indicator;
 
     public TreeDragDrop(Control view, Func<CollectionsTreeViewModel?> viewModel, DropIndicator indicator)
@@ -24,7 +23,8 @@ public sealed class TreeDragDrop
         _viewModel = viewModel;
         _indicator = indicator;
         DragDrop.SetAllowDrop(view, true);
-        view.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
+        // Handled presses too: a press on a row of a multi-selection is kept from the tree, and still starts a drag.
+        view.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         view.AddHandler(InputElement.PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel);
         view.AddHandler(InputElement.PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
         view.AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -35,13 +35,24 @@ public sealed class TreeDragDrop
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         var isLeftButton = e.GetCurrentPoint(_view).Properties.IsLeftButtonPressed;
-        if (!isLeftButton || TreeContextMenu.IsMenuPress(e.Source) || TreeRows.PressedRow(e.Source) is not { } node)
+        var changesSelection = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift)) != 0;
+        if (!isLeftButton || changesSelection || _viewModel() is not { } viewModel || TreeRows.RowAt(e.Source) is not { } node)
         {
             _drag.Reset();
             return;
         }
 
-        _drag.Press(node, e, e.GetPosition(_view));
+        _drag.Press(new DraggedNodes(node, DraggedWith(viewModel.Selection, node)), e, e.GetPosition(_view));
+    }
+
+    private static IReadOnlyList<TreeNodeViewModel> DraggedWith(TreeSelection selection, TreeNodeViewModel pressed)
+    {
+        if (selection.IsMultiple && selection.Contains(pressed))
+        {
+            return selection.InTreeOrder();
+        }
+
+        return [pressed];
     }
 
     private async void OnPointerMoved(object? sender, PointerEventArgs e)
@@ -54,24 +65,23 @@ public sealed class TreeDragDrop
         await _drag.MoveAsync(e.GetPosition(_view));
     }
 
-    // A press that was released without a drag is a click. With the single-click setting on, it opens a request.
+    // A press that was released without a drag is a click.
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        var clicked = _drag.Release();
-        if (clicked is RequestNodeViewModel request && _viewModel() is { OpensOnSingleClick: true } viewModel)
+        if (_drag.Release() is { } clicked)
         {
-            viewModel.OpenRequest(request.Id);
+            _viewModel()?.ClickRow(clicked.Pressed);
         }
     }
 
-    // A drop is allowed on any row, except a row inside the dragged node itself. The part of the row under the
-    // pointer says whether the node goes before it, inside it or after it, and the indicator shows which.
+    // A drop is allowed on any row, except a dragged row and the rows inside one. The part of the row under the
+    // pointer says whether the nodes go before it, inside it or after it, and the indicator shows which.
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         e.DragEffects = DragDropEffects.None;
         _indicator.Hide();
-        var source = e.DataTransfer.TryGetValue(NodeFormat);
-        if (source is null || DropRow(e, source) is not { } row)
+        var dragged = e.DataTransfer.TryGetValue(NodesFormat);
+        if (dragged is null || DropRow(e, dragged.Nodes) is not { } row)
         {
             return;
         }
@@ -88,20 +98,20 @@ public sealed class TreeDragDrop
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         _indicator.Hide();
-        var source = e.DataTransfer.TryGetValue(NodeFormat);
-        if (source is null || _viewModel() is not { } viewModel || DropRow(e, source) is not { DataContext: TreeNodeViewModel target } row)
+        var dragged = e.DataTransfer.TryGetValue(NodesFormat);
+        if (dragged is null || _viewModel() is not { } viewModel || DropRow(e, dragged.Nodes) is not { DataContext: TreeNodeViewModel target } row)
         {
             return;
         }
 
         e.Handled = true;
-        await viewModel.MoveAsync(source, target, PositionAt(e, row));
+        await viewModel.MoveAsync(dragged.Nodes, target, PositionAt(e, row));
     }
 
-    private static TreeViewItem? DropRow(DragEventArgs e, TreeNodeViewModel source)
+    private static TreeViewItem? DropRow(DragEventArgs e, IReadOnlyList<TreeNodeViewModel> sources)
     {
-        var row = (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true);
-        if (row?.DataContext is not TreeNodeViewModel target || !DropPlanner.CanDrop(source, target))
+        var row = TreeRows.ItemOf(e.Source);
+        if (row?.DataContext is not TreeNodeViewModel target || !DropPlanner.CanDrop(sources, target))
         {
             return null;
         }
