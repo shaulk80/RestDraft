@@ -1,5 +1,13 @@
 # Release notes
 
+## Unreleased
+
+- Select several folders or requests of one folder in the Collections tree: Ctrl+click adds or removes one, Shift+click selects a range, Ctrl+A selects all items beside the selected one, and Ctrl+Space adds or removes the focused one. Collections cannot be selected together with other items.
+- Drag any selected item to move the whole selection, into a folder or collection, or above or below an item. The move is all or nothing: when the target already uses one of the names, nothing is moved and the message names the clashing items. The moved items stay selected.
+- Delete removes all selected items after one question. Right click or Shift+F10 on a selected item keeps the selection and offers Delete.
+- Dropping a folder or request where it already is, also onto its own folder when it is the last one there, no longer saves anything.
+- The delete question grows with long names and then scrolls.
+
 ## 0.4.0 (OpenAPI import, search in the response and an app icon)
 
 Import of API specifications from a file or a URL, search in the response, drag reordering, an app icon, and several fixes. The packages are the same as in 0.3.0: `RestDraft-win-x64.zip`, `RestDraft-linux-x64.tar.gz` and `SHA256SUMS.txt`, built by GitHub Actions from the release tag. To upgrade, unzip into a new folder and copy the old `data` folder into the new program folder (or point to it with `--data-dir` or `RESTDRAFT_DATA_DIR`).

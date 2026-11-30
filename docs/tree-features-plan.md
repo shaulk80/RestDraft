@@ -1,6 +1,6 @@
 # Collections tree: multi-select, "Move to..." and single-collection display
 
-Status (2026-11-30): decisions agreed with the owner (section 7). Not started.
+Status (2026-11-30): decisions agreed with the owner (section 7). PR 1 is implemented on `feat/tree-multi-select` and checked by hand (see `STATUS.md`); PR 2 and PR 3 are not started.
 
 ## 1. Delivery
 
@@ -35,7 +35,7 @@ A throwaway headless program tried `TreeView` with `SelectionMode="Multiple"` (2
 | An observable list assigned as `SelectedItems` | The tree highlights its items and writes user changes back to it | The view model can own the selection |
 | Replacing the items of a `ComboBox` | It writes `null` to the bound selection, then the old item again | The collection picker ignores `null` |
 
-Not tried: a real operating system drag started from a handled press, and compiled two-way bindings of `SelectedItem` and `SelectedItems` together. Both come first in PR 1.
+Not tried before PR 1: a real operating system drag started from a handled press, and compiled bindings of `SelectedItem` and `SelectedItems` together. PR 1 showed that both work, on Windows and on Linux: `SelectedItem` is bound two ways and `SelectedItems` one way, since the tree writes into the list. It also found that the selection collapses when the `SelectedItem` binding echoes a value the tree set itself (`TreeSelection` avoids this), and that the tree's own Ctrl+Space and Ctrl+right click add a row whatever its parent, so the app handles both.
 
 ## 4. PR 1: multi-select, drag and delete
 
