@@ -24,9 +24,8 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     private readonly RelayCommand _renameSelectedCommand;
     private readonly AsyncRelayCommand _deleteSelectedCommand;
     private readonly RelayCommand _openSelectedCommand;
-    private HashSet<Guid> _expandedIds = [];
+    private readonly TreeExpansionState _expansion = new();
     private IReadOnlyList<Collection> _allCollections = [];
-    private bool _isShownFiltered;
     private bool _isFilteredEmpty;
     private TreeNodeViewModel? _selectedNode;
     private string _statusMessage = string.Empty;
@@ -126,11 +125,9 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
     public ICommand OpenSelectedCommand => _openSelectedCommand;
 
-    // While a filter is applied every node is open, so the matches can be seen. The open nodes the user chose are kept
-    // aside and come back when the filter is cleared.
     public bool WasExpanded(Guid id)
     {
-        return Search.IsActive || _expandedIds.Contains(id);
+        return _expansion.IsExpanded(id, Search.IsActive);
     }
 
     // A node that is shown. A request the filter hides has none.
@@ -183,14 +180,10 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
     private async Task LoadAsync(Guid? selectId, Guid? expandId, Guid? keepVisibleId)
     {
-        if (!_isShownFiltered)
-        {
-            _expandedIds = AllNodes().Where(node => node.IsExpanded).Select(node => node.Id).ToHashSet();
-        }
-
+        _expansion.Capture(AllNodes());
         if (expandId is { } parentId)
         {
-            _expandedIds.Add(parentId);
+            _expansion.Expand(parentId);
         }
 
         var loaded = await _collections.ListAsync(CancellationToken.None);
@@ -207,7 +200,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             Roots.Add(new CollectionNodeViewModel(this, collection));
         }
 
-        _isShownFiltered = Search.IsActive;
+        _expansion.Shown(Search.IsActive);
         IsFilteredEmpty = Search.IsActive && Roots.Count == 0;
         SelectedNode = selectId is { } id ? AllNodes().FirstOrDefault(node => node.Id == id) : null;
         StatusMessage = string.Empty;

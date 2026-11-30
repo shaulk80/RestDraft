@@ -504,7 +504,7 @@ public class CollectionsTreeViewInteractionTests
         var next = sidebar.Roots[0].Children[1];
         var header = FindItem(target).GetVisualDescendants().OfType<Grid>().First(grid => grid.Name == "PART_Header");
         var point = header.TranslatePoint(new Point(60, header.Bounds.Height * fraction), _window)!.Value;
-        var transfer = DragTransfer.Create(CollectionsTreeView.NodeFormat, dragged);
+        var transfer = DragTransfer.Create(TreeDragDrop.NodeFormat, dragged);
         var indicator = _view.GetVisualDescendants().OfType<Border>().First(border => border.Name == "DropIndicatorBorder");
 
         _window.DragDrop(point, RawDragEventType.DragEnter, transfer, DragDropEffects.Move, RawInputModifiers.None);
