@@ -8,7 +8,8 @@
         Title="Move to"
         Width="420"
         Height="420"
-        CanResize="False"
+        MinWidth="320"
+        MinHeight="300"
         WindowStartupLocation="CenterOwner">
   <Grid Margin="12" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
     <TextBlock Grid.Row="0" Text="Move into" />
