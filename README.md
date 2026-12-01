@@ -13,6 +13,7 @@ RestDraft - a REST API client. A desktop application for Windows and Linux (x64)
 - Collections with folders and subfolders. Drag and drop to move and reorder folders and requests. A new request is named in the tree as soon as it is created, and Enter or Escape then moves on to its URL.
 - Several folders and requests at once. Ctrl+click adds or removes an item and Shift+click selects a range, among the items of one folder (collections stay single). Drag any selected item to move them all, or press Delete to delete them after one question. A move that would give the target two items with one name moves nothing and names them.
 - "Move to..." in the menu of a folder, a request or a selection moves it into a folder you pick in a tree of all collections and their folders, so a move needs no dragging and no mouse.
+- One collection at a time, as an option (File > Settings...). A list above the tree chooses the collection, and the tree shows what it holds. The "..." button beside the list creates a collection, a folder or a request, and renames or deletes the shown collection. Drag onto the empty part of the tree to move items to the top level of the collection, and use "Move to..." to move them to another one. The filter searches the shown collection. Saving, importing, moving and tracking the active request switch to the collection of the item they select. The shown collection is remembered when the app is closed.
 - View > Track active request selects the request of the active tab in the Collections tree, opening the folders above it. It is off by default and remembered.
 - Filter for the Collections tree and for the History, from the funnel button at the left of the top bar: text (names and URLs), method, and optionally the request bodies. Each tab keeps its own filter, and the funnel is filled while one is applied.
 - History of every request that was sent, with search and restore. History keeps the URL as you typed it, with `{{placeholders}}`, so secret values never reach it.
@@ -125,7 +126,7 @@ This program will not transfer any information to other networked systems unless
 | F2 / Delete / Enter | In the Collections tree: rename, delete, or open the selected item. With several items selected, only Delete works |
 | Ctrl+click / Shift+click | In the Collections tree: add or remove an item of the selection / select the items from the last one clicked without Shift. Only items of the same folder |
 | Ctrl+A / Ctrl+Space | In the Collections tree: select all items beside the selected one / add or remove the focused item |
-| Shift+F10 or the Menu key | In the Collections tree: open the context menu. Esc closes it |
+| Shift+F10 or the Menu key | In the Collections tree: open the context menu. With one collection shown at a time, in the list above the tree or on its "..." button: open the menu of that collection. Esc closes it |
 | Esc / Shift+Esc | In a text editor (request or response body): move focus to the next / previous control. Tab types a tab character there. In the response body with the search panel open, Esc closes the panel first |
 | Esc / Enter | In dialogs: cancel / confirm (Enter does not confirm a delete) |
 

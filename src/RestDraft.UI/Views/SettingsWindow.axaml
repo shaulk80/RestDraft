@@ -42,6 +42,9 @@
     <CheckBox Content="Open a request with a single click"
               IsChecked="{Binding OpenOnSingleClick}"
               AutomationProperties.Name="Open a request with a single click" />
+    <CheckBox Content="Show one collection at a time"
+              IsChecked="{Binding ShowSingleCollection}"
+              AutomationProperties.Name="Show one collection at a time" />
     <TextBlock Text="{Binding Error}"
                Classes="error"
                TextWrapping="Wrap"

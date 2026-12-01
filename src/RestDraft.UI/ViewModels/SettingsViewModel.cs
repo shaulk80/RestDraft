@@ -23,6 +23,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private bool _verifySsl;
     private string _proxyUrl = string.Empty;
     private bool _openOnSingleClick;
+    private bool _showSingleCollection;
     private ThemeChoice _selectedTheme = AllThemes[0];
     private AppSettings _loaded = AppSettings.Default;
     private string _error = string.Empty;
@@ -67,6 +68,12 @@ public sealed class SettingsViewModel : ViewModelBase
     {
         get => _openOnSingleClick;
         set => SetProperty(ref _openOnSingleClick, value);
+    }
+
+    public bool ShowSingleCollection
+    {
+        get => _showSingleCollection;
+        set => SetProperty(ref _showSingleCollection, value);
     }
 
     // Shared by all windows, like the other lists, so a combo box never gets a new item list.
@@ -130,6 +137,7 @@ public sealed class SettingsViewModel : ViewModelBase
         VerifySsl = settings.VerifySsl;
         ProxyUrl = settings.ProxyUrl;
         OpenOnSingleClick = settings.OpenOnSingleClick;
+        ShowSingleCollection = settings.ShowSingleCollection;
         SelectedTheme = AllThemes.First(choice => choice.Theme == settings.Theme);
     }
 
@@ -157,6 +165,7 @@ public sealed class SettingsViewModel : ViewModelBase
             VerifySsl = VerifySsl,
             ProxyUrl = ProxyUrl.Trim(),
             OpenOnSingleClick = OpenOnSingleClick,
+            ShowSingleCollection = ShowSingleCollection,
             Theme = SelectedTheme.Theme,
         };
     }

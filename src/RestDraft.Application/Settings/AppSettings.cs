@@ -19,6 +19,12 @@ public sealed record AppSettings
     // The Collections tree opens a request on a single click. Off means a double-click.
     public bool OpenOnSingleClick { get; init; }
 
+    // The Collections tree shows one collection at a time, chosen in a list above it.
+    public bool ShowSingleCollection { get; init; }
+
+    // The collection that was chosen there last, or null. Remembered when the window closes.
+    public Guid? ShownCollectionId { get; init; }
+
     // The color theme. System follows the operating system.
     public ThemePreference Theme { get; init; } = ThemePreference.System;
 

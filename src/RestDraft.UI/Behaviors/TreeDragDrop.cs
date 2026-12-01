@@ -1,6 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using RestDraft.UI.ViewModels;
 
 namespace RestDraft.UI.Behaviors;
@@ -13,13 +16,15 @@ public sealed class TreeDragDrop
     public static readonly DataFormat<DraggedNodes> NodesFormat = DataFormat.CreateInProcessFormat<DraggedNodes>("RestDraft.TreeNodes");
 
     private readonly Control _view;
+    private readonly Control _tree;
     private readonly Func<CollectionsTreeViewModel?> _viewModel;
     private readonly DragStarter<DraggedNodes> _drag = new(NodesFormat);
     private readonly DropIndicator _indicator;
 
-    public TreeDragDrop(Control view, Func<CollectionsTreeViewModel?> viewModel, DropIndicator indicator)
+    public TreeDragDrop(Control view, Control tree, Func<CollectionsTreeViewModel?> viewModel, DropIndicator indicator)
     {
         _view = view;
+        _tree = tree;
         _viewModel = viewModel;
         _indicator = indicator;
         DragDrop.SetAllowDrop(view, true);
@@ -75,19 +80,20 @@ public sealed class TreeDragDrop
     }
 
     // A drop is allowed on any row, except a dragged row and the rows inside one. The part of the row under the
-    // pointer says whether the nodes go before it, inside it or after it, and the indicator shows which.
+    // pointer says whether the nodes go before it, inside it or after it. With one collection shown at a time, a drop on
+    // the empty part of the tree puts them into that collection. The indicator shows which it is.
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         e.DragEffects = DragDropEffects.None;
         _indicator.Hide();
         var dragged = e.DataTransfer.TryGetValue(NodesFormat);
-        if (dragged is null || DropRow(e, dragged.Nodes) is not { } row)
+        if (dragged is null || SpotAt(e, dragged.Nodes) is not { } spot)
         {
             return;
         }
 
         e.DragEffects = DragDropEffects.Move;
-        ShowDropIndicator(row, PositionAt(e, row));
+        ShowDropIndicator(spot);
     }
 
     private void OnDragLeave(object? sender, DragEventArgs e)
@@ -99,45 +105,66 @@ public sealed class TreeDragDrop
     {
         _indicator.Hide();
         var dragged = e.DataTransfer.TryGetValue(NodesFormat);
-        if (dragged is null || _viewModel() is not { } viewModel || DropRow(e, dragged.Nodes) is not { DataContext: TreeNodeViewModel target } row)
+        if (dragged is null || _viewModel() is not { } viewModel || SpotAt(e, dragged.Nodes) is not { } spot)
         {
             return;
         }
 
         e.Handled = true;
-        await viewModel.MoveAsync(dragged.Nodes, target, PositionAt(e, row));
+        await viewModel.MoveAsync(dragged.Nodes, spot.Target, spot.Position);
     }
 
-    private static TreeViewItem? DropRow(DragEventArgs e, IReadOnlyList<TreeNodeViewModel> sources)
+    // Null where nothing can be dropped.
+    private DropSpot? SpotAt(DragEventArgs e, IReadOnlyList<TreeNodeViewModel> sources)
     {
-        var row = TreeRows.ItemOf(e.Source);
-        if (row?.DataContext is not TreeNodeViewModel target || !DropPlanner.CanDrop(sources, target))
+        var spot = TreeRows.ItemOf(e.Source) is { } row ? RowSpot(e, row) : EmptyAreaSpot(e.Source);
+        return spot is not null && DropPlanner.CanDrop(sources, spot.Target) ? spot : null;
+    }
+
+    private static DropSpot? RowSpot(DragEventArgs e, TreeViewItem row)
+    {
+        if (row.DataContext is not TreeNodeViewModel target)
         {
             return null;
         }
 
-        return row;
-    }
-
-    private static DropPosition PositionAt(DragEventArgs e, TreeViewItem row)
-    {
-        if (row.DataContext is not TreeNodeViewModel target || TreeRows.HeaderOf(row) is not { } header)
+        if (TreeRows.HeaderOf(row) is not { } header)
         {
-            return DropPosition.Inside;
+            return new DropSpot(target, DropPosition.Inside, row);
         }
 
         var y = Math.Clamp(e.GetPosition(header).Y, 0, header.Bounds.Height);
-        return DropZones.Resolve(target, y, header.Bounds.Height);
+        return new DropSpot(target, DropZones.Resolve(target, y, header.Bounds.Height), row);
     }
 
-    private void ShowDropIndicator(TreeViewItem row, DropPosition position)
+    // The part of the tree below the rows. Only the shown collection, which has no row, can be meant there.
+    private DropSpot? EmptyAreaSpot(object? source)
     {
+        var isInTree = source is Visual visual
+            && (ReferenceEquals(visual, _tree) || _tree.IsVisualAncestorOf(visual))
+            && visual.FindAncestorOfType<ScrollBar>(includeSelf: true) is null;
+        if (!isInTree || _viewModel()?.Picker.Collection is not { } collection)
+        {
+            return null;
+        }
+
+        return new DropSpot(collection, DropPosition.Inside, null);
+    }
+
+    private void ShowDropIndicator(DropSpot spot)
+    {
+        if (spot.Row is not { } row)
+        {
+            _indicator.ShowFrame(_tree);
+            return;
+        }
+
         if (TreeRows.HeaderOf(row) is not { } header)
         {
             return;
         }
 
-        switch (position)
+        switch (spot.Position)
         {
             case DropPosition.Before:
                 _indicator.ShowHorizontalLine(header, atBottom: false);

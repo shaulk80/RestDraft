@@ -10,27 +10,44 @@ using RestDraft.UI.ViewModels;
 namespace RestDraft.UI.Behaviors;
 
 // The context menu of the collections tree. A right press on a row, or Shift+F10 or the Menu key on a selected row,
-// opens it. Escape, a menu item or a press anywhere else closes it.
+// opens it. With one collection shown at a time, the button of the collection header, or Shift+F10 or the Menu key in
+// that header, opens it for the shown collection. Escape, a menu item or a press anywhere else closes it.
 public sealed class TreeContextMenu
 {
     private readonly Control _view;
     private readonly TreeView _tree;
     private readonly Popup _popup;
     private readonly ItemsControl _items;
+    private readonly Control _header;
+    private readonly Button _headerButton;
     private readonly Func<CollectionsTreeViewModel?> _viewModel;
     private TopLevel? _topLevel;
 
-    public TreeContextMenu(Control view, TreeView tree, Popup popup, ItemsControl items, Func<CollectionsTreeViewModel?> viewModel)
+    // Where Escape puts the focus back.
+    private Control _opener;
+
+    public TreeContextMenu(
+        Control view,
+        TreeView tree,
+        Popup popup,
+        ItemsControl items,
+        Control header,
+        Button headerButton,
+        Func<CollectionsTreeViewModel?> viewModel)
     {
         _view = view;
         _tree = tree;
         _popup = popup;
         _items = items;
+        _header = header;
+        _headerButton = headerButton;
         _viewModel = viewModel;
+        _opener = tree;
         view.AddHandler(InputElement.PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         view.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         view.AttachedToVisualTree += OnAttached;
         view.DetachedFromVisualTree += OnDetached;
+        headerButton.Click += OnHeaderButtonClick;
         items.AddHandler(MenuItem.ClickEvent, OnItemClick);
         items.AddHandler(InputElement.PointerPressedEvent, OnItemsPointerPressed, RoutingStrategies.Tunnel);
     }
@@ -78,7 +95,7 @@ public sealed class TreeContextMenu
         {
             e.Handled = true;
             TreeRows.Focus(e.Source);
-            Open(node, e.Source as Control);
+            OpenForRow(node, e.Source as Control);
         }
     }
 
@@ -88,24 +105,48 @@ public sealed class TreeContextMenu
         _tree.Focus();
     }
 
-    // Escape closes the menu and returns to the tree. Shift+F10 and the Menu key open it for the focused row when that
-    // is selected, else for the primary row, as on any Windows list.
+    private void OnHeaderButtonClick(object? sender, RoutedEventArgs e)
+    {
+        OpenForShownCollection();
+    }
+
+    // Escape closes the menu and returns to the tree, or, for the menu of the shown collection, to the button of the
+    // header. Shift+F10 and the Menu key open that menu in the header, and elsewhere the menu of the focused row when
+    // that is selected, else of the primary row, as on any Windows list. The name box of the header keeps its own menu.
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && _popup.IsOpen)
         {
             e.Handled = true;
             Close();
-            _tree.Focus();
+            _opener.Focus();
             return;
         }
 
         var opensMenu = e.Key == Key.Apps || (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift);
-        if (opensMenu && SelectedRowFor(e.Source) is { IsEditing: false } node)
+        if (!opensMenu)
+        {
+            return;
+        }
+
+        if (IsInHeader(e.Source))
+        {
+            if (e.Source is not TextBox)
+            {
+                e.Handled = true;
+                OpenForShownCollection();
+            }
+        }
+        else if (SelectedRowFor(e.Source) is { IsEditing: false } node)
         {
             e.Handled = true;
-            Open(node, _tree.TreeContainerFromItem(node), focusMenu: true);
+            OpenForRow(node, _tree.TreeContainerFromItem(node), focusMenu: true);
         }
+    }
+
+    private bool IsInHeader(object? source)
+    {
+        return source is Visual visual && (ReferenceEquals(visual, _header) || _header.IsVisualAncestorOf(visual));
     }
 
     private TreeNodeViewModel? SelectedRowFor(object? focused)
@@ -139,19 +180,33 @@ public sealed class TreeContextMenu
         }
 
         e.Handled = true;
-        Open(node, hit as Control);
+        OpenForRow(node, hit as Control);
     }
 
-    private void Open(TreeNodeViewModel node, Control? target, bool focusMenu = false)
+    private void OpenForRow(TreeNodeViewModel node, Control? target, bool focusMenu = false)
     {
-        if (_viewModel() is not { } viewModel)
+        if (_viewModel() is { } viewModel)
         {
-            return;
+            Open(viewModel.OpenMenu(node), target ?? _view, PlacementMode.Pointer, _tree, focusMenu);
         }
+    }
 
+    // Under the button, because the pointer can be anywhere when the keyboard opens the menu.
+    private void OpenForShownCollection()
+    {
+        if (_viewModel()?.OpenCollectionMenu() is { } menu)
+        {
+            Open(menu, _headerButton, PlacementMode.BottomEdgeAlignedLeft, _headerButton, focusMenu: true);
+        }
+    }
+
+    private void Open(TreeMenu menu, Control target, PlacementMode placement, Control opener, bool focusMenu)
+    {
         _popup.IsOpen = false;
-        _popup.DataContext = viewModel.OpenMenu(node);
-        _popup.PlacementTarget = target ?? _view;
+        _popup.DataContext = menu;
+        _popup.PlacementTarget = target;
+        _popup.Placement = placement;
+        _opener = opener;
         _popup.IsOpen = true;
         if (focusMenu)
         {

@@ -3,10 +3,10 @@ using RestDraft.Domain.Results;
 
 namespace RestDraft.UI.ViewModels;
 
-// The sizes of the Collections and Response panels, and the choices of the View menu: which parts are shown, and
-// whether the tree tracks the active request. The widths are stored in the settings when a splitter is released, and
-// the menu choices and the size and state of the window when the window closes. All come back at the next start.
-// Hiding a panel keeps its width.
+// The sizes of the Collections and Response panels, the choices of the View menu (which parts are shown, and whether
+// the tree tracks the active request), and the collection that the tree shows when it shows one at a time. The widths
+// are stored in the settings when a splitter is released, and the rest, with the size and state of the window, when
+// the window closes. All come back at the next start. Hiding a panel keeps its width.
 public sealed class WorkspaceLayoutViewModel : ViewModelBase
 {
     private readonly ISettingsService _settings;
@@ -64,6 +64,9 @@ public sealed class WorkspaceLayoutViewModel : ViewModelBase
         set => SetProperty(ref _isTrackingActiveRequest, value);
     }
 
+    // The tree chooses it and is given it at the start. It is here to be stored with the rest.
+    public Guid? ShownCollectionId { get; set; }
+
     // The size of the window when it is not maximized. The window sets them from its own size while it changes,
     // and they are stored when it closes.
     public double WindowWidth
@@ -84,9 +87,9 @@ public sealed class WorkspaceLayoutViewModel : ViewModelBase
         private set => SetProperty(ref _isWindowMaximized, value);
     }
 
-    // The widths are taken every time. The View menu choices and the state of the window are taken only the first
-    // time: after that the menu and the window hold the current state, and it is stored when the window closes,
-    // so a later call (after the Settings dialog) must not bring back the old state.
+    // The widths are taken every time. The View menu choices, the shown collection and the state of the window are taken
+    // only the first time: after that the menu, the tree and the window hold the current state, and it is stored when the
+    // window closes, so a later call (after the Settings dialog) must not bring back the old state.
     public void Apply(AppSettings settings)
     {
         SidebarWidth = settings.SidebarWidth;
@@ -104,6 +107,7 @@ public sealed class WorkspaceLayoutViewModel : ViewModelBase
         IsResponseVisible = settings.ResponseVisible;
         IsTopBarVisible = settings.TopBarVisible;
         IsTrackingActiveRequest = settings.TrackActiveRequest;
+        ShownCollectionId = settings.ShownCollectionId;
     }
 
     public Task<Result> RememberVisibilityAsync()
@@ -153,6 +157,7 @@ public sealed class WorkspaceLayoutViewModel : ViewModelBase
             ResponseVisible = IsResponseVisible,
             TopBarVisible = IsTopBarVisible,
             TrackActiveRequest = IsTrackingActiveRequest,
+            ShownCollectionId = ShownCollectionId,
             WindowWidth = (int)WindowWidth,
             WindowHeight = (int)WindowHeight,
             WindowMaximized = IsWindowMaximized,

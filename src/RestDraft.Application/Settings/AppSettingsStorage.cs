@@ -26,6 +26,8 @@ public sealed class AppSettingsStorage
     private const string WindowMaximizedKey = "ui.windowMaximized";
     private const string LastImportUrlKey = "import.lastUrl";
     private const string LastImportBaseUrlKey = "import.lastBaseUrl";
+    private const string SingleCollectionTreeKey = "ui.singleCollectionTree";
+    private const string ShownCollectionIdKey = "ui.shownCollectionId";
 
     private readonly ISettingsStore _store;
 
@@ -55,12 +57,14 @@ public sealed class AppSettingsStorage
         var windowMaximized = await ReadAsync(WindowMaximizedKey, cancellationToken);
         var lastImportUrl = await ReadAsync(LastImportUrlKey, cancellationToken);
         var lastImportBaseUrl = await ReadAsync(LastImportBaseUrlKey, cancellationToken);
+        var singleCollectionTree = await ReadAsync(SingleCollectionTreeKey, cancellationToken);
+        var shownCollectionId = await ReadAsync(ShownCollectionIdKey, cancellationToken);
 
         var reads = new[]
         {
             timeout, follow, maxRedirects, verify, proxy, singleClick, theme, sidebarWidth, responseWidth,
             sidebarVisible, responseVisible, topBarVisible, trackActiveRequest, windowWidth, windowHeight, windowMaximized,
-            lastImportUrl, lastImportBaseUrl,
+            lastImportUrl, lastImportBaseUrl, singleCollectionTree, shownCollectionId,
         };
         var failed = reads.FirstOrDefault(read => !read.IsSuccess);
         if (failed is not null)
@@ -88,6 +92,8 @@ public sealed class AppSettingsStorage
             WindowMaximized = ParseBool(windowMaximized.Value, defaults.WindowMaximized),
             LastImportUrl = lastImportUrl.Value ?? defaults.LastImportUrl,
             LastImportBaseUrl = lastImportBaseUrl.Value ?? defaults.LastImportBaseUrl,
+            ShowSingleCollection = ParseBool(singleCollectionTree.Value, defaults.ShowSingleCollection),
+            ShownCollectionId = ParseId(shownCollectionId.Value),
         });
     }
 
@@ -113,6 +119,8 @@ public sealed class AppSettingsStorage
             [WindowMaximizedKey] = settings.WindowMaximized.ToString(CultureInfo.InvariantCulture),
             [LastImportUrlKey] = settings.LastImportUrl,
             [LastImportBaseUrlKey] = settings.LastImportBaseUrl,
+            [SingleCollectionTreeKey] = settings.ShowSingleCollection.ToString(CultureInfo.InvariantCulture),
+            [ShownCollectionIdKey] = settings.ShownCollectionId?.ToString() ?? string.Empty,
         };
 
         foreach (var (key, value) in values)
@@ -135,6 +143,11 @@ public sealed class AppSettingsStorage
     private static ThemePreference ParseTheme(string? text, ThemePreference fallback)
     {
         return Enum.TryParse<ThemePreference>(text, out var value) && Enum.IsDefined(value) ? value : fallback;
+    }
+
+    private static Guid? ParseId(string? text)
+    {
+        return Guid.TryParse(text, out var value) ? value : null;
     }
 
     private static bool ParseBool(string? text, bool fallback)

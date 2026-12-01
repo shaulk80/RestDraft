@@ -48,12 +48,25 @@ public class AppSettingsStorageTests
             WindowMaximized = true,
             LastImportUrl = "https://localhost:5001/swagger",
             LastImportBaseUrl = "{{base_url}}/v1",
+            ShowSingleCollection = true,
+            ShownCollectionId = Guid.NewGuid(),
         };
 
         await _storage.SaveAsync(settings, CancellationToken.None);
         var loaded = await _storage.LoadAsync(CancellationToken.None);
 
         Assert.That(loaded.Value, Is.EqualTo(settings));
+    }
+
+    [Test]
+    public async Task SavingNoShownCollectionReplacesTheStoredOne()
+    {
+        await _storage.SaveAsync(AppSettings.Default with { ShownCollectionId = Guid.NewGuid() }, CancellationToken.None);
+
+        await _storage.SaveAsync(AppSettings.Default, CancellationToken.None);
+        var loaded = await _storage.LoadAsync(CancellationToken.None);
+
+        Assert.That(loaded.Value!.ShownCollectionId, Is.Null);
     }
 
     [TestCase("http.timeoutSeconds", "abc")]
@@ -74,6 +87,9 @@ public class AppSettingsStorageTests
     [TestCase("ui.responseVisible", "")]
     [TestCase("ui.topBarVisible", "hidden")]
     [TestCase("ui.trackActiveRequest", "on")]
+    [TestCase("ui.singleCollectionTree", "single")]
+    [TestCase("ui.shownCollectionId", "the first one")]
+    [TestCase("ui.shownCollectionId", "")]
     public async Task UnreadableValueFallsBackToDefault(string key, string value)
     {
         _store.Values[key] = value;

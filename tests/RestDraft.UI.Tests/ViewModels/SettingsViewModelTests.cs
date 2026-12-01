@@ -72,6 +72,33 @@ public class SettingsViewModelTests
     }
 
     [Test]
+    public async Task OneCollectionAtATimeIsOffByDefault()
+    {
+        await _viewModel.LoadAsync();
+
+        Assert.That(_viewModel.ShowSingleCollection, Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TheOneCollectionChoiceIsShownAndStoredAndTheShownCollectionIsKept(bool choice)
+    {
+        var shownId = Guid.NewGuid();
+        var current = AppSettings.Default with { ShowSingleCollection = !choice, ShownCollectionId = shownId };
+        A.CallTo(() => _settings.GetAsync(A<CancellationToken>._))
+            .Returns(Task.FromResult(Result<AppSettings>.Success(current)));
+        await _viewModel.LoadAsync();
+        var shown = _viewModel.ShowSingleCollection;
+        _viewModel.ShowSingleCollection = choice;
+
+        await _viewModel.SaveAsync();
+
+        Assert.That(shown, Is.EqualTo(!choice));
+        Assert.That(_saved?.ShowSingleCollection, Is.EqualTo(choice));
+        Assert.That(_saved?.ShownCollectionId, Is.EqualTo(shownId));
+    }
+
+    [Test]
     public async Task ThemeIsSystemByDefault()
     {
         await _viewModel.LoadAsync();
