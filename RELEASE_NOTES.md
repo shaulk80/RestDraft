@@ -4,7 +4,8 @@
 
 - Select several folders or requests of one folder in the Collections tree: Ctrl+click adds or removes one, Shift+click selects a range, Ctrl+A selects all items beside the selected one, and Ctrl+Space adds or removes the focused one. Collections cannot be selected together with other items.
 - Drag any selected item to move the whole selection, into a folder or collection, or above or below an item. The move is all or nothing: when the target already uses one of the names, nothing is moved and the message names the clashing items. The moved items stay selected.
-- Delete removes all selected items after one question. Right click or Shift+F10 on a selected item keeps the selection and offers Delete.
+- Delete removes all selected items after one question. Right click or Shift+F10 on a selected item keeps the selection and offers Move to... and Delete.
+- Move to... in the menu of a folder, a request or a selection asks for a folder, listed as "Collection / Folder / Subfolder" from all collections, also those a filter hides. The items go to the end of that folder, which is opened, and they stay selected. The folder they are in and the moved folders themselves are not offered, and Move stays disabled for a folder that already uses one of the names. It works with the keyboard alone: Shift+F10, the arrow keys and Enter.
 - Dropping a folder or request where it already is, also onto its own folder when it is the last one there, no longer saves anything.
 - The delete question grows with long names and then scrolls.
 

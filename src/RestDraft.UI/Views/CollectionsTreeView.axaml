@@ -154,6 +154,7 @@
         <MenuItem Header="New request" Command="{Binding NewRequestCommand}" IsVisible="{Binding OffersNewChildren}" />
         <MenuItem Header="Duplicate" Command="{Binding DuplicateCommand}" IsVisible="{Binding OffersDuplicate}" />
         <MenuItem Header="Rename" Command="{Binding RenameCommand}" IsVisible="{Binding OffersRename}" />
+        <MenuItem Header="Move to..." Command="{Binding MoveCommand}" IsVisible="{Binding OffersMove}" />
         <MenuItem Header="Delete" Command="{Binding DeleteCommand}" />
       </MenuFlyoutPresenter>
     </Popup>

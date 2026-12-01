@@ -14,10 +14,10 @@ public class TreeMenuTests
         _tree = await ReorderTree.CreateAsync();
     }
 
-    [TestCase("C", false, true, true, false)]
-    [TestCase("F1", false, false, true, false)]
-    [TestCase("R1", true, false, false, true)]
-    public void OneRowOffersWhatItsKindAllows(string row, bool open, bool newCollection, bool newChildren, bool duplicate)
+    [TestCase("C", false, true, true, false, false)]
+    [TestCase("F1", false, false, true, false, true)]
+    [TestCase("R1", true, false, false, true, true)]
+    public void OneRowOffersWhatItsKindAllows(string row, bool open, bool newCollection, bool newChildren, bool duplicate, bool move)
     {
         var node = _tree.Node(row);
 
@@ -28,12 +28,13 @@ public class TreeMenuTests
         Assert.That(menu.OffersNewChildren, Is.EqualTo(newChildren));
         Assert.That(menu.OffersDuplicate, Is.EqualTo(duplicate));
         Assert.That(menu.OffersRename, Is.True);
+        Assert.That(menu.OffersMove, Is.EqualTo(move));
         Assert.That(menu.DeleteCommand, Is.SameAs(node.DeleteCommand));
     }
 
     [TestCase("F1")]
     [TestCase("R2")]
-    public void ASelectedRowOfSeveralOffersOnlyDeleteAndKeepsTheSelection(string row)
+    public void ASelectedRowOfSeveralOffersOnlyMoveAndDeleteAndKeepsTheSelection(string row)
     {
         _tree.Sidebar.Selection.Select(_tree.Nodes("F1,R2"));
 
@@ -42,6 +43,7 @@ public class TreeMenuTests
         Assert.That(
             new[] { menu.OffersOpen, menu.OffersNewCollection, menu.OffersNewChildren, menu.OffersDuplicate, menu.OffersRename },
             Is.All.False);
+        Assert.That(menu.OffersMove, Is.True);
         Assert.That(menu.DeleteCommand, Is.SameAs(_tree.Sidebar.DeleteSelectedCommand));
         Assert.That(_tree.Sidebar.Selection.Items, Has.Count.EqualTo(2));
     }
