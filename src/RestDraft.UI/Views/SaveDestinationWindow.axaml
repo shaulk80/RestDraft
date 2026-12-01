@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RestDraft.UI.ViewModels"
         xmlns:behaviors="using:RestDraft.UI.Behaviors"
+        xmlns:views="using:RestDraft.UI.Views"
         x:Class="RestDraft.UI.Views.SaveDestinationWindow"
         x:DataType="vm:SaveDestinationViewModel"
         Title="Save request"
@@ -16,16 +17,9 @@
              AutomationProperties.Name="Request name"
              behaviors:InitialFocus.IsTarget="True" />
     <TextBlock Grid.Row="2" Text="Save into" />
-    <ListBox Grid.Row="3"
-             ItemsSource="{Binding Folders}"
-             SelectedItem="{Binding SelectedFolder}"
-             AutomationProperties.Name="Save into folder">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:FolderChoice">
-          <TextBlock Text="{Binding Path}" />
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+    <views:FolderPickerTree Grid.Row="3"
+                            Confirmed="OnSaveClick"
+                            AutomationProperties.Name="Save into folder" />
     <TextBlock Grid.Row="4" Text="{Binding NameWarning}" Classes="warning" TextWrapping="Wrap" />
     <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="Save" IsDefault="True" IsEnabled="{Binding CanSave}" Click="OnSaveClick" />

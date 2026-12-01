@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RestDraft.UI.ViewModels"
+        xmlns:views="using:RestDraft.UI.Views"
         xmlns:behaviors="using:RestDraft.UI.Behaviors"
         x:Class="RestDraft.UI.Views.MoveDestinationWindow"
         x:DataType="vm:MoveDestinationViewModel"
@@ -11,19 +12,10 @@
         WindowStartupLocation="CenterOwner">
   <Grid Margin="12" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
     <TextBlock Grid.Row="0" Text="Move into" />
-    <ListBox x:Name="FolderList"
-             Grid.Row="1"
-             ItemsSource="{Binding Folders}"
-             SelectedItem="{Binding SelectedFolder}"
-             AutomationProperties.Name="Move into folder"
-             behaviors:InitialFocus.IsTarget="True">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:FolderChoice">
-          <!-- A long path wraps, so the folder at its end can be read. -->
-          <TextBlock Text="{Binding Path}" TextWrapping="Wrap" />
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+    <views:FolderPickerTree Grid.Row="1"
+                            Confirmed="OnMoveClick"
+                            AutomationProperties.Name="Move into folder"
+                            behaviors:InitialFocus.IsTarget="True" />
     <ScrollViewer Grid.Row="2" MaxHeight="100">
       <TextBlock Classes="warning"
                  Text="{Binding Warning}"

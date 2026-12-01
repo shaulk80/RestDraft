@@ -46,12 +46,19 @@ public static class InitialFocus
         Dispatcher.UIThread.Post(() => FocusControl(control), DispatcherPriority.Background);
     }
 
-    // A list does not take the focus itself, only its items do. The selected item gets it, or the first one.
+    // A list does not take the focus itself, only its items do. The selected item gets it, or the first one. A tree with
+    // a selected row gives the focus to that row, from which the arrow keys go on.
     private static void FocusControl(Control control)
     {
         if (control is SelectingItemsControl list)
         {
             list.ContainerFromIndex(Math.Max(list.SelectedIndex, 0))?.Focus();
+            return;
+        }
+
+        if (control is TreeView { SelectedItem: { } selected } tree)
+        {
+            tree.TreeContainerFromItem(selected)?.Focus();
             return;
         }
 

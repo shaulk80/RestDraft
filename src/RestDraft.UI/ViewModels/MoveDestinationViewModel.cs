@@ -4,24 +4,29 @@ using RestDraft.UI.Services;
 
 namespace RestDraft.UI.ViewModels;
 
-// The "Move to..." dialog: the folders the moved items can go into, the chosen one, and whether it takes them.
-public sealed class MoveDestinationViewModel : ViewModelBase
+// The "Move to..." dialog: the tree of collections and folders, the chosen one, and whether the items can move into it.
+public sealed class MoveDestinationViewModel : ViewModelBase, IFolderPickerViewModel
 {
     private const string NoFolderMessage = "There is no other folder to move into.";
 
     private readonly SiblingNodes _moved;
-    private FolderChoice? _selectedFolder;
+    private readonly bool _hasOtherFolder;
+    private FolderPickerNodeViewModel? _selectedFolder;
 
     public MoveDestinationViewModel(SiblingNodes moved, IReadOnlyList<Collection> collections)
     {
         _moved = moved;
-        Folders = FolderChoices.From(collections).Where(CanBeOffered).ToList();
+        Roots = FolderPickerNodes.From(collections, moved);
+        var all = Roots.SelectMany(root => root.SelfAndDescendants()).ToList();
+        _selectedFolder = all.FirstOrDefault(node => node.IsCurrent);
+        _hasOtherFolder = all.Any(node => !node.IsCurrent);
     }
 
-    public IReadOnlyList<FolderChoice> Folders { get; }
+    // The collections and their folders, without the moved folders and what those hold.
+    public IReadOnlyList<FolderPickerNodeViewModel> Roots { get; }
 
-    // Nothing is chosen at first, so that a move needs a choice.
-    public FolderChoice? SelectedFolder
+    // At first the folder the items are in, so that a move needs another choice.
+    public FolderPickerNodeViewModel? SelectedFolder
     {
         get => _selectedFolder;
         set
@@ -36,22 +41,23 @@ public sealed class MoveDestinationViewModel : ViewModelBase
 
     public bool CanMove => TargetFolderId is not null;
 
-    // Why there is nothing to move into, or why the chosen folder cannot take the items. Otherwise empty.
+    // Why there is nothing to move into, or why the chosen folder cannot take the items. Otherwise empty, also for the
+    // current folder, which the tree marks as such.
     public string Warning
     {
         get
         {
-            if (Folders.Count == 0)
+            if (!_hasOtherFolder)
             {
                 return NoFolderMessage;
             }
 
-            if (SelectedFolder is not { } choice)
+            if (SelectedFolder is not { IsCurrent: false } chosen)
             {
                 return string.Empty;
             }
 
-            var validation = _moved.ValidateNamesIn(choice.Folder);
+            var validation = _moved.ValidateNamesIn(chosen.Folder);
             return validation.IsSuccess ? string.Empty : ErrorMessageFormatter.Format(validation.Error!);
         }
     }
@@ -61,18 +67,14 @@ public sealed class MoveDestinationViewModel : ViewModelBase
     {
         get
         {
-            if (SelectedFolder is not { } choice || !_moved.ValidateNamesIn(choice.Folder).IsSuccess)
+            if (SelectedFolder is not { IsCurrent: false } chosen || !_moved.ValidateNamesIn(chosen.Folder).IsSuccess)
             {
                 return null;
             }
 
-            return choice.FolderId;
+            return chosen.Folder.Id;
         }
     }
 
-    // Not the folder the items are in, and not a moved folder or one inside it.
-    private bool CanBeOffered(FolderChoice choice)
-    {
-        return choice.FolderId != _moved.Parent.Id && !_moved.Holds(choice.FolderId);
-    }
+    bool IFolderPickerViewModel.CanConfirm => CanMove;
 }

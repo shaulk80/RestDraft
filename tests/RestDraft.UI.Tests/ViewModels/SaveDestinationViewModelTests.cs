@@ -14,23 +14,35 @@ public class SaveDestinationViewModelTests
         [new Folder(Guid.NewGuid(), "Users", [], [])],
         [new RequestDefinition { Id = Guid.NewGuid(), Name = "Login", Url = "https://example.com" }]);
 
-    private static readonly FolderChoice Shop = new(ShopFolder.Id, Guid.NewGuid(), "Shop", ShopFolder);
+    private static readonly Collection Shop = new(Guid.NewGuid(), "Shop", ShopFolder);
 
     [Test]
-    public void FirstFolderIsSelectedByDefault()
+    public void TheFirstCollectionIsSelectedByDefault()
     {
         var viewModel = new SaveDestinationViewModel("Login", [Shop]);
 
-        Assert.That(viewModel.SelectedFolder, Is.EqualTo(Shop));
+        Assert.That(viewModel.SelectedFolder, Is.SameAs(viewModel.Roots[0]));
         Assert.That(viewModel.CanSave, Is.True);
     }
 
+    // For the collection the new request goes into its root folder, and the collection's node is expanded.
     [Test]
-    public void DestinationUsesSelectedFolderAndTrimmedName()
+    public void DestinationInACollectionUsesItsRootFolderAndTheTrimmedName()
     {
         var viewModel = new SaveDestinationViewModel("  Login  ", [Shop]);
 
-        Assert.That(viewModel.Destination, Is.EqualTo(new SaveDestination(Shop.FolderId, Shop.ExpandId, "Login")));
+        Assert.That(viewModel.Destination, Is.EqualTo(new SaveDestination(ShopFolder.Id, Shop.Id, "Login")));
+    }
+
+    [Test]
+    public void DestinationInAFolderUsesThatFolder()
+    {
+        var viewModel = new SaveDestinationViewModel("Login", [Shop]);
+        var users = ShopFolder.Folders[0].Id;
+
+        viewModel.SelectedFolder = PickerPaths.Node(viewModel.Roots, "Shop/Users");
+
+        Assert.That(viewModel.Destination, Is.EqualTo(new SaveDestination(users, users, "Login")));
     }
 
     [TestCase("Login", "'Login' is already used in this folder. The request will be saved as 'Login 2'.")]
@@ -48,14 +60,14 @@ public class SaveDestinationViewModelTests
     [Test]
     public void WarningFollowsTheNameAndTheFolder()
     {
-        var empty = new Folder(Guid.NewGuid(), string.Empty, [], []);
-        var blog = new FolderChoice(empty.Id, Guid.NewGuid(), "Blog", empty);
+        var blog = new Collection(Guid.NewGuid(), "Blog", new Folder(Guid.NewGuid(), string.Empty, [], []));
         var viewModel = new SaveDestinationViewModel("Login", [Shop, blog]);
+        var shop = viewModel.Roots[0];
         var changed = new List<string?>();
         viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        viewModel.SelectedFolder = blog;
-        viewModel.SelectedFolder = Shop;
+        viewModel.SelectedFolder = viewModel.Roots[1];
+        viewModel.SelectedFolder = shop;
         viewModel.Name = "Other";
 
         Assert.That(changed.Count(name => name == nameof(SaveDestinationViewModel.NameWarning)), Is.EqualTo(3));

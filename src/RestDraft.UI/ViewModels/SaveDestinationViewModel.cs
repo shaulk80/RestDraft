@@ -3,19 +3,21 @@ using RestDraft.UI.Services;
 
 namespace RestDraft.UI.ViewModels;
 
-public sealed class SaveDestinationViewModel : ViewModelBase
+public sealed class SaveDestinationViewModel : ViewModelBase, IFolderPickerViewModel
 {
     private string _name;
-    private FolderChoice? _selectedFolder;
+    private FolderPickerNodeViewModel? _selectedFolder;
 
-    public SaveDestinationViewModel(string suggestedName, IReadOnlyList<FolderChoice> folders)
+    // The dialog starts at the first collection.
+    public SaveDestinationViewModel(string suggestedName, IReadOnlyList<Collection> collections)
     {
         _name = suggestedName;
-        Folders = folders;
-        _selectedFolder = folders.Count > 0 ? folders[0] : null;
+        Roots = FolderPickerNodes.From(collections);
+        _selectedFolder = Roots.Count > 0 ? Roots[0] : null;
     }
 
-    public IReadOnlyList<FolderChoice> Folders { get; }
+    // The collections and their folders, without requests.
+    public IReadOnlyList<FolderPickerNodeViewModel> Roots { get; }
 
     public string Name
     {
@@ -30,7 +32,7 @@ public sealed class SaveDestinationViewModel : ViewModelBase
         }
     }
 
-    public FolderChoice? SelectedFolder
+    public FolderPickerNodeViewModel? SelectedFolder
     {
         get => _selectedFolder;
         set
@@ -74,7 +76,9 @@ public sealed class SaveDestinationViewModel : ViewModelBase
                 return null;
             }
 
-            return new SaveDestination(folder.FolderId, folder.ExpandId, Name.Trim());
+            return new SaveDestination(folder.Folder.Id, folder.ExpandId, Name.Trim());
         }
     }
+
+    bool IFolderPickerViewModel.CanConfirm => CanSave;
 }
