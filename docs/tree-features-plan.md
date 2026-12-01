@@ -1,6 +1,6 @@
 # Collections tree: multi-select, "Move to..." and single-collection display
 
-Status (2026-11-30): decisions agreed with the owner (section 7). PR 1 is implemented on `feat/tree-multi-select` and checked by hand (see `STATUS.md`); PR 2 and PR 3 are not started.
+Status (2026-12-01): decisions agreed with the owner (section 7). PR 1 is merged and was checked by hand; PR 2 is implemented on `feat/tree-move-to` (see `STATUS.md`); PR 3 is not started.
 
 ## 1. Delivery
 
@@ -100,9 +100,9 @@ Manual, on Windows and on Linux (WSL): real drags of several rows, between colle
 ### 5.2 Steps
 
 1. `ViewModels/MoveDestinationViewModel`: the choices built with `FolderChoices` minus the excluded folders, the chosen one, the clash warning, `CanMove`. The clash check is shared with the service, so both give the same answer.
-2. `Views/MoveDestinationWindow` and `Services/IMoveDestinationPicker` with its implementation, like the save destination picker: a successful `Result` with no value means cancelled.
+2. `Views/MoveDestinationWindow` and `Services/IMoveDestinationPicker` with its implementation, like the save destination picker: a successful `Result` with no value means cancelled. The list takes Enter for itself, so the window passes it on to "Move".
 3. `TreeMenu` gets the item; `CollectionsTreeViewModel` calls the picker and then the move of PR 1.
-4. After the move, expand all folders above the target, then select the moved items without collapsing the selection.
+4. After the move, expand all folders above the target, also for when a filter is cleared, keep the moved items selected, scroll to the first of them and give it the keyboard focus, which is lost when the tree is built anew.
 
 ### 5.3 Tests
 
