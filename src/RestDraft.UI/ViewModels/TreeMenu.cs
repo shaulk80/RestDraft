@@ -8,11 +8,12 @@ public sealed class TreeMenu
 {
     private readonly bool _isForSeveralRows;
 
-    public TreeMenu(TreeNodeViewModel row, bool isForSeveralRows, ICommand deleteSelectionCommand)
+    public TreeMenu(TreeNodeViewModel row, bool isForSeveralRows, ICommand deleteSelectionCommand, ICommand moveSelectionCommand)
     {
         Row = row;
         _isForSeveralRows = isForSeveralRows;
         DeleteCommand = isForSeveralRows ? deleteSelectionCommand : row.DeleteCommand;
+        MoveCommand = moveSelectionCommand;
     }
 
     // The row the menu was opened on.
@@ -29,6 +30,9 @@ public sealed class TreeMenu
 
     public bool OffersRename => !_isForSeveralRows;
 
+    // Collections stay where they are. Several selected rows never include one.
+    public bool OffersMove => !Row.IsCollection;
+
     public ICommand OpenCommand => Row.OpenCommand;
 
     public ICommand NewCollectionCommand => Row.NewCollectionCommand;
@@ -40,6 +44,9 @@ public sealed class TreeMenu
     public ICommand DuplicateCommand => Row.DuplicateCommand;
 
     public ICommand RenameCommand => Row.RenameCommand;
+
+    // Asks for a folder and moves the selected rows into it. The row the menu was opened on is one of them.
+    public ICommand MoveCommand { get; }
 
     // Deletes the row, or all selected rows.
     public ICommand DeleteCommand { get; }

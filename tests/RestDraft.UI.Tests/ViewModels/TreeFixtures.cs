@@ -21,6 +21,7 @@ internal sealed class TreeFixtures
         Requests = A.Fake<IRequestService>();
         Tree = A.Fake<ICollectionTreeService>();
         Confirmations = A.Fake<IConfirmationDialogs>();
+        MoveDestinations = A.Fake<IMoveDestinationPicker>();
         A.CallTo(() => Confirmations.ConfirmAsync(A<ConfirmationRequest>._, A<CancellationToken>._)).Returns(Task.FromResult(true));
         SetCollections([Shop]);
     }
@@ -43,6 +44,8 @@ internal sealed class TreeFixtures
 
     public IConfirmationDialogs Confirmations { get; }
 
+    public IMoveDestinationPicker MoveDestinations { get; }
+
     public static Folder CreateFolder(string name, IReadOnlyList<Folder>? folders = null)
     {
         return new Folder(Guid.NewGuid(), name, folders ?? [], []);
@@ -50,7 +53,7 @@ internal sealed class TreeFixtures
 
     public CollectionsTreeViewModel CreateSidebar()
     {
-        return new CollectionsTreeViewModel(Collections, Folders, Requests, Tree, Confirmations);
+        return new CollectionsTreeViewModel(Collections, Folders, Requests, Tree, Confirmations, MoveDestinations);
     }
 
     public void SetCollections(IReadOnlyList<Collection> collections)

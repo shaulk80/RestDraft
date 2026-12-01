@@ -9,6 +9,7 @@ public static class UiServiceCollectionExtensions
     public static IServiceCollection AddUi(this IServiceCollection services)
     {
         services.AddSingleton<IDestinationPicker, SaveDestinationPicker>();
+        services.AddSingleton<IMoveDestinationPicker, MoveDestinationPicker>();
         services.AddSingleton<IFilePickerService, StorageFilePickerService>();
         services.AddSingleton<ISecretDialogs, SecretDialogs>();
         services.AddSingleton<ISecretPrompt, SecretPrompt>();

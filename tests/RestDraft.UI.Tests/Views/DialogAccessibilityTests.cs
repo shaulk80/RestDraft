@@ -63,6 +63,14 @@ public class DialogAccessibilityTests
     }
 
     [AvaloniaTest]
+    public void MoveDestinationDialogControlsAreNamed()
+    {
+        Show(new MoveDestinationWindow());
+
+        Assert.That(AccessibleNameChecker.FindUnnamed(_window!), Is.Empty);
+    }
+
+    [AvaloniaTest]
     public void UnlockDialogControlsAreNamed()
     {
         Show(new UnlockDialogWindow());
@@ -106,6 +114,7 @@ public class DialogAccessibilityTests
     [TestCase(typeof(ExportSelectionWindow))]
     [TestCase(typeof(ImportPreviewWindow))]
     [TestCase(typeof(ImportUrlWindow))]
+    [TestCase(typeof(MoveDestinationWindow))]
     [TestCase(typeof(SaveChangesWindow))]
     [TestCase(typeof(SaveDestinationWindow))]
     [TestCase(typeof(UnlockDialogWindow))]
@@ -148,6 +157,7 @@ public class DialogAccessibilityTests
     [TestCase(typeof(ImportPreviewWindow))]
     [TestCase(typeof(ImportUrlWindow))]
     [TestCase(typeof(MasterPasswordSetupWindow))]
+    [TestCase(typeof(MoveDestinationWindow))]
     [TestCase(typeof(SaveChangesWindow))]
     [TestCase(typeof(SaveDestinationWindow))]
     [TestCase(typeof(SettingsWindow))]

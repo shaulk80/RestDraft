@@ -20,11 +20,13 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     private readonly IRequestService _requests;
     private readonly ICollectionTreeService _tree;
     private readonly IConfirmationDialogs _confirmations;
+    private readonly IMoveDestinationPicker _moveDestinations;
     private readonly AsyncRelayCommand _newCollectionCommand;
     private readonly AsyncRelayCommand _newFolderCommand;
     private readonly AsyncRelayCommand _newRequestCommand;
     private readonly RelayCommand _renameSelectedCommand;
     private readonly AsyncRelayCommand _deleteSelectedCommand;
+    private readonly AsyncRelayCommand _moveSelectedCommand;
     private readonly RelayCommand _openSelectedCommand;
     private readonly TreeExpansionState _expansion = new();
     private IReadOnlyList<Collection> _allCollections = [];
@@ -36,19 +38,22 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         IFolderService folders,
         IRequestService requests,
         ICollectionTreeService tree,
-        IConfirmationDialogs confirmations)
+        IConfirmationDialogs confirmations,
+        IMoveDestinationPicker moveDestinations)
     {
         _collections = collections;
         _folders = folders;
         _requests = requests;
         _tree = tree;
         _confirmations = confirmations;
+        _moveDestinations = moveDestinations;
         Search = new SearchViewModel(ApplySearchAsync);
         _newCollectionCommand = new AsyncRelayCommand(CreateCollectionAsync, () => true);
         _newFolderCommand = new AsyncRelayCommand(CreateFolderInSelectedAsync, HasOnePlaceToCreateIn);
         _newRequestCommand = new AsyncRelayCommand(CreateRequestInSelectedAsync, HasOnePlaceToCreateIn);
         _renameSelectedCommand = new RelayCommand(RenameSelected, () => true);
         _deleteSelectedCommand = new AsyncRelayCommand(DeleteSelectedAsync, () => true);
+        _moveSelectedCommand = new AsyncRelayCommand(MoveSelectedToChosenFolderAsync, () => true);
         _openSelectedCommand = new RelayCommand(OpenSelected, () => true);
         Selection.PropertyChanged += OnSelectionChanged;
     }
@@ -61,8 +66,12 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     // The user finished naming a new request with the keyboard, so the URL is what comes next.
     public event EventHandler? UrlFocusRequested;
 
-    // A node was selected by Reveal and should be scrolled into view, even if it was selected already.
+    // A node was selected from here, by Reveal or after "Move to...", and should be scrolled into view, even if it was
+    // selected already.
     public event Action<TreeNodeViewModel>? NodeRevealed;
+
+    // After "Move to..." the keyboard goes on from a moved row. The row it was on is gone with the old tree.
+    public event Action<TreeNodeViewModel>? RowFocusRequested;
 
     public event EventHandler? TreeChanged;
 
@@ -143,7 +152,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             return null;
         }
 
-        for (var parent = node.Parent; parent is not null; parent = parent.Parent)
+        foreach (var parent in Above(node))
         {
             parent.IsExpanded = true;
         }
@@ -171,19 +180,20 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         return ReloadSelectingAsync(selectId is { } id ? [id] : [], expandId);
     }
 
-    private Task ReloadSelectingAsync(IReadOnlyList<Guid> selectIds, Guid? expandId)
+    private Task<bool> ReloadSelectingAsync(IReadOnlyList<Guid> selectIds, Guid? expandId)
     {
         return LoadAsync(selectIds, expandId, selectIds.ToHashSet());
     }
 
     // The selected rows stay selected, as far as the filter shows them.
-    private Task ApplySearchAsync()
+    private async Task ApplySearchAsync()
     {
         var selectedIds = Selection.InTreeOrder().Select(node => node.Id).ToList();
-        return LoadAsync(selectedIds, null, new HashSet<Guid>());
+        await LoadAsync(selectedIds, null, new HashSet<Guid>());
     }
 
-    private async Task LoadAsync(IReadOnlyList<Guid> selectIds, Guid? expandId, IReadOnlySet<Guid> keepVisibleIds)
+    // False when the collections could not be read, so the tree still shows what it showed.
+    private async Task<bool> LoadAsync(IReadOnlyList<Guid> selectIds, Guid? expandId, IReadOnlySet<Guid> keepVisibleIds)
     {
         _expansion.Capture(AllNodes());
         if (expandId is { } parentId)
@@ -195,7 +205,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         if (!loaded.IsSuccess)
         {
             StatusMessage = ErrorMessageFormatter.Format(loaded.Error!);
-            return;
+            return false;
         }
 
         _allCollections = loaded.Value!;
@@ -211,6 +221,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         Selection.Select(AllNodes().Where(node => selectIds.Contains(node.Id)).ToList());
         StatusMessage = string.Empty;
         TreeChanged?.Invoke(this, EventArgs.Empty);
+        return true;
     }
 
     public void OpenRequest(Guid requestId)
@@ -253,7 +264,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             Selection.SelectOnly(row);
         }
 
-        return new TreeMenu(row, Selection.IsMultiple, _deleteSelectedCommand);
+        return new TreeMenu(row, Selection.IsMultiple, _deleteSelectedCommand, _moveSelectedCommand);
     }
 
     // Enter commits like leaving the box does. After the name of a new request it also asks for the URL, whether the
@@ -370,14 +381,62 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
         var ids = sources.Select(source => source.Id).ToList();
         var move = new NodeMove(ids, plan.TargetFolderId, plan.BeforeFolderId, plan.BeforeRequestId);
+        await MoveAndSelectAsync(move, plan.ExpandId);
+    }
+
+    // The menu's "Move to...": asks for a folder and moves the selected rows to the end of it.
+    private async Task MoveSelectedToChosenFolderAsync()
+    {
+        var nodes = Selection.InTreeOrder();
+        if (nodes.Count == 0 || nodes.Any(node => node.IsCollection))
+        {
+            return;
+        }
+
+        var ids = nodes.Select(node => node.Id).ToList();
+        var picked = await _moveDestinations.PickAsync(ids, CancellationToken.None);
+        if (!picked.IsSuccess)
+        {
+            StatusMessage = ErrorMessageFormatter.Format(picked.Error!);
+            return;
+        }
+
+        if (picked.Value is { } folderId && await MoveAndSelectAsync(new NodeMove(ids, folderId), null))
+        {
+            ShowSelection();
+        }
+    }
+
+    // Moves the items and builds the tree anew with them selected. False when that did not happen.
+    private async Task<bool> MoveAndSelectAsync(NodeMove move, Guid? expandId)
+    {
         var result = await _tree.MoveAsync(move, CancellationToken.None);
         if (!result.IsSuccess)
         {
             StatusMessage = ErrorMessageFormatter.Format(result.Error!);
+            return false;
+        }
+
+        return await ReloadSelectingAsync(move.NodeIds, expandId);
+    }
+
+    // Opens everything above the selected rows, which share one parent, so they can be seen, also after a filter is
+    // cleared. The view then scrolls to the first of them and focuses it.
+    private void ShowSelection()
+    {
+        if (SelectedNode is not { } node)
+        {
             return;
         }
 
-        await ReloadSelectingAsync(ids, plan.ExpandId);
+        foreach (var parent in Above(node))
+        {
+            parent.IsExpanded = true;
+            _expansion.Expand(parent.Id);
+        }
+
+        NodeRevealed?.Invoke(node);
+        RowFocusRequested?.Invoke(node);
     }
 
     // The keys also reach the tree while a rename box has focus, where Delete and Enter belong to the box.
@@ -510,6 +569,15 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             RequestNodeViewModel => _requests.DeleteAsync(node.Id, CancellationToken.None),
             _ => Task.FromResult(Result.Failure(ResultErrors.Validation("This item cannot be deleted."))),
         };
+    }
+
+    // The folders and the collection that hold the node, the closest first.
+    private static IEnumerable<TreeNodeViewModel> Above(TreeNodeViewModel node)
+    {
+        for (var parent = node.Parent; parent is not null; parent = parent.Parent)
+        {
+            yield return parent;
+        }
     }
 
     private IEnumerable<TreeNodeViewModel> AllNodes()

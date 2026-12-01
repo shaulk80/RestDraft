@@ -12,7 +12,7 @@ public partial class CollectionsTreeView : UserControl
     private readonly TreeContextMenu _contextMenu;
     private readonly TreeSelectionInput _selectionInput;
     private readonly TreeDragDrop _dragDrop;
-    private CollectionsTreeViewModel? _revealingViewModel;
+    private CollectionsTreeViewModel? _listenedViewModel;
 
     public CollectionsTreeView()
     {
@@ -29,22 +29,42 @@ public partial class CollectionsTreeView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (_revealingViewModel is not null)
+        if (_listenedViewModel is not null)
         {
-            _revealingViewModel.NodeRevealed -= OnNodeRevealed;
+            _listenedViewModel.NodeRevealed -= OnNodeRevealed;
+            _listenedViewModel.RowFocusRequested -= OnRowFocusRequested;
         }
 
-        _revealingViewModel = ViewModel;
-        if (_revealingViewModel is not null)
+        _listenedViewModel = ViewModel;
+        if (_listenedViewModel is not null)
         {
-            _revealingViewModel.NodeRevealed += OnNodeRevealed;
+            _listenedViewModel.NodeRevealed += OnNodeRevealed;
+            _listenedViewModel.RowFocusRequested += OnRowFocusRequested;
         }
     }
 
-    // Posted, because a folder that has just been expanded has no rows before the next layout pass.
     private void OnNodeRevealed(TreeNodeViewModel node)
     {
-        Dispatcher.UIThread.Post(() => Tree.TreeContainerFromItem(node)?.BringIntoView(), DispatcherPriority.Background);
+        OnceShown(node, row => row.BringIntoView());
+    }
+
+    private void OnRowFocusRequested(TreeNodeViewModel node)
+    {
+        OnceShown(node, row => row.Focus());
+    }
+
+    // Posted, because a folder that has just been expanded has no rows before the next layout pass.
+    private void OnceShown(TreeNodeViewModel node, Action<Control> act)
+    {
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (Tree.TreeContainerFromItem(node) is { } row)
+                {
+                    act(row);
+                }
+            },
+            DispatcherPriority.Background);
     }
 
     // Delete deletes the selected rows, except in the rename box, where it is an editing key (a KeyBinding on the

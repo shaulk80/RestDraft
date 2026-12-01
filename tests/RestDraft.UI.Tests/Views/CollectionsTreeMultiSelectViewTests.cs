@@ -26,8 +26,8 @@ namespace RestDraft.UI.Tests.Views;
 [TestFixture]
 public class CollectionsTreeMultiSelectViewTests
 {
-    private static readonly string[] DeleteOnly = ["Delete"];
-    private static readonly string[] RequestItems = ["Open", "Duplicate", "Rename", "Delete"];
+    private static readonly string[] SeveralRowItems = ["Move to...", "Delete"];
+    private static readonly string[] RequestItems = ["Open", "Duplicate", "Rename", "Move to...", "Delete"];
     private static readonly string[] MovedNames = ["F3", "R2"];
     private const string DifferentParent = "Only items in the same folder can be selected together.";
 
@@ -232,7 +232,7 @@ public class CollectionsTreeMultiSelectViewTests
     [TestCase(RawInputModifiers.Control)]
     [TestCase(RawInputModifiers.Shift)]
     [AvaloniaTest]
-    public async Task RightClickOnASelectedRowKeepsTheSelectionAndOffersOnlyDelete(RawInputModifiers modifiers)
+    public async Task RightClickOnASelectedRowKeepsTheSelectionAndOffersOnlyMoveAndDelete(RawInputModifiers modifiers)
     {
         await OpenAsync();
         Select("R1,R2");
@@ -240,7 +240,7 @@ public class CollectionsTreeMultiSelectViewTests
         RightClick("R2", modifiers);
 
         AssertSelected("R1,R2");
-        Assert.That(VisibleMenuItems(), Is.EqualTo(DeleteOnly));
+        Assert.That(VisibleMenuItems(), Is.EqualTo(SeveralRowItems));
     }
 
     [TestCase(RawInputModifiers.None)]
@@ -267,7 +267,7 @@ public class CollectionsTreeMultiSelectViewTests
         Press(PhysicalKey.F10, RawInputModifiers.Shift);
 
         AssertSelected("R1,R3");
-        Assert.That(VisibleMenuItems(), Is.EqualTo(DeleteOnly));
+        Assert.That(VisibleMenuItems(), Is.EqualTo(SeveralRowItems));
     }
 
     [AvaloniaTest]
