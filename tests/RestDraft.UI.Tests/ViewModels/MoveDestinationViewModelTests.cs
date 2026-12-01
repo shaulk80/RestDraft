@@ -8,10 +8,12 @@ namespace RestDraft.UI.Tests.ViewModels;
 // Collection "Shop": the folder "Users" holds the folder "Admins" (with "Owners" in it) and the request "Login"; beside
 // it are the folders "Orders" and "Archive" and the request "Health". The folder "Orders" holds a request "Login" too,
 // and "Archive" holds a folder "Users" and a request "Health". Collection "Blog" is empty. Tests name the moved items
-// in a list such as "Users,Health".
+// in a list such as "Users,Health", and folders of the dialog's tree as paths.
 [TestFixture]
 public class MoveDestinationViewModelTests
 {
+    private const string Clash = "A folder or request named 'Login' already exists here.";
+
     private readonly Dictionary<string, Guid> _ids = [];
     private IReadOnlyList<Collection> _collections = null!;
 
@@ -27,46 +29,63 @@ public class MoveDestinationViewModelTests
         _collections = [Collection("Shop", shop), Collection("Blog", Folder("BlogRoot"))];
     }
 
-    // One request, one folder and a mixed selection. The current folder, the moved folders and what they hold are not
-    // offered.
-    [TestCase("Login", "Shop|Shop / Users / Admins|Shop / Users / Admins / Owners|Shop / Orders|Shop / Archive|Shop / Archive / Users|Blog")]
-    [TestCase("Admins", "Shop|Shop / Orders|Shop / Archive|Shop / Archive / Users|Blog")]
-    [TestCase("Users", "Shop / Orders|Shop / Archive|Shop / Archive / Users|Blog")]
-    [TestCase("Users,Health", "Shop / Orders|Shop / Archive|Shop / Archive / Users|Blog")]
-    [TestCase("Orders,Archive", "Shop / Users|Shop / Users / Admins|Shop / Users / Admins / Owners|Blog")]
-    public void OffersEveryFolderThatCanTakeTheItems(string moved, string offered)
+    // One request, one folder and a mixed selection. The moved folders and what they hold are left out. The current
+    // folder, marked with a star, is shown, because other folders can lie in it.
+    [TestCase("Login", "Shop|Shop/Users*|Shop/Users/Admins|Shop/Users/Admins/Owners|Shop/Orders|Shop/Archive|Shop/Archive/Users|Blog")]
+    [TestCase("Admins", "Shop|Shop/Users*|Shop/Orders|Shop/Archive|Shop/Archive/Users|Blog")]
+    [TestCase("Users", "Shop*|Shop/Orders|Shop/Archive|Shop/Archive/Users|Blog")]
+    [TestCase("Users,Health", "Shop*|Shop/Orders|Shop/Archive|Shop/Archive/Users|Blog")]
+    [TestCase("Orders,Archive", "Shop*|Shop/Users|Shop/Users/Admins|Shop/Users/Admins/Owners|Blog")]
+    public void ShowsEveryFolderOutsideTheMovedOnes(string moved, string shown)
     {
         var viewModel = Create(moved);
 
-        Assert.That(viewModel.Folders.Select(choice => choice.Path), Is.EqualTo(offered.Split('|')));
+        var paths = Paths(viewModel).Select(found => found.Node.IsCurrent ? found.Path + "*" : found.Path);
+
+        Assert.That(paths, Is.EqualTo(shown.Split('|')));
     }
 
-    [Test]
-    public void NothingIsChosenAtFirst()
+    [TestCase("Health", "Shop|Blog")]
+    [TestCase("Login", "Shop|Shop/Users|Blog")]
+    [TestCase("Owners", "Shop|Shop/Users|Shop/Users/Admins|Blog")]
+    [TestCase("OldHealth", "Shop|Shop/Archive|Blog")]
+    public void OpensTheCollectionsAndTheWayToTheCurrentFolder(string moved, string open)
     {
-        var viewModel = Create("Login");
+        var viewModel = Create(moved);
 
-        Assert.That(viewModel.SelectedFolder, Is.Null);
+        var expanded = Paths(viewModel).Where(found => found.Node.IsExpanded).Select(found => found.Path);
+
+        Assert.That(expanded, Is.EqualTo(open.Split('|')));
+    }
+
+    [TestCase("Health", "Shop")]
+    [TestCase("Login", "Shop/Users")]
+    [TestCase("Owners", "Shop/Users/Admins")]
+    public void StartsWithTheCurrentFolderChosenWhichCannotBeMovedInto(string moved, string current)
+    {
+        var viewModel = Create(moved);
+
+        Assert.That(viewModel.SelectedFolder, Is.SameAs(Node(viewModel, current)));
         Assert.That(viewModel.CanMove, Is.False);
         Assert.That(viewModel.TargetFolderId, Is.Null);
         Assert.That(viewModel.Warning, Is.Empty);
     }
 
-    [TestCase("Login", "Shop / Archive", "")]
-    [TestCase("Login", "Shop / Orders", "A folder or request named 'Login' already exists here.")]
-    [TestCase("Users", "Shop / Archive", "A folder or request named 'Users' already exists here.")]
-    [TestCase("Users,Health", "Shop / Archive", "Folders or requests named 'Users' and 'Health' already exist here.")]
+    [TestCase("Login", "Shop/Archive", "")]
+    [TestCase("Login", "Shop/Orders", Clash)]
+    [TestCase("Users", "Shop/Archive", "A folder or request named 'Users' already exists here.")]
+    [TestCase("Users,Health", "Shop/Archive", "Folders or requests named 'Users' and 'Health' already exist here.")]
     [TestCase("Users,Health", "Blog", "")]
     public void AFolderThatUsesOneOfTheNamesCannotBeMovedIntoAndTheDialogSaysWhich(string moved, string chosen, string warning)
     {
         var viewModel = Create(moved);
 
-        viewModel.SelectedFolder = Choice(viewModel, chosen);
+        viewModel.SelectedFolder = Node(viewModel, chosen);
 
         var canMove = warning.Length == 0;
         Assert.That(viewModel.Warning, Is.EqualTo(warning));
         Assert.That(viewModel.CanMove, Is.EqualTo(canMove));
-        Assert.That(viewModel.TargetFolderId, Is.EqualTo(canMove ? viewModel.SelectedFolder!.FolderId : (Guid?)null));
+        Assert.That(viewModel.TargetFolderId, Is.EqualTo(canMove ? viewModel.SelectedFolder!.Folder.Id : (Guid?)null));
     }
 
     // The root folder of a collection, not the collection, is what the items move into.
@@ -75,7 +94,7 @@ public class MoveDestinationViewModelTests
     {
         var viewModel = Create("Login");
 
-        viewModel.SelectedFolder = Choice(viewModel, "Blog");
+        viewModel.SelectedFolder = Node(viewModel, "Blog");
 
         Assert.That(viewModel.TargetFolderId, Is.EqualTo(_ids["BlogRoot"]));
     }
@@ -87,8 +106,8 @@ public class MoveDestinationViewModelTests
         var changed = new List<string?>();
         viewModel.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        viewModel.SelectedFolder = Choice(viewModel, "Shop / Orders");
-        viewModel.SelectedFolder = Choice(viewModel, "Shop / Archive");
+        viewModel.SelectedFolder = Node(viewModel, "Shop/Orders");
+        viewModel.SelectedFolder = Node(viewModel, "Shop/Archive");
 
         Assert.That(changed.Count(name => name == nameof(MoveDestinationViewModel.CanMove)), Is.EqualTo(2));
         Assert.That(changed.Count(name => name == nameof(MoveDestinationViewModel.Warning)), Is.EqualTo(2));
@@ -102,14 +121,18 @@ public class MoveDestinationViewModelTests
 
         var viewModel = Create("Ping");
 
-        Assert.That(viewModel.Folders, Is.Empty);
         Assert.That(viewModel.CanMove, Is.False);
         Assert.That(viewModel.Warning, Is.EqualTo("There is no other folder to move into."));
     }
 
-    private static FolderChoice Choice(MoveDestinationViewModel viewModel, string path)
+    private static IEnumerable<PickerPath> Paths(MoveDestinationViewModel viewModel)
     {
-        return viewModel.Folders.Single(choice => choice.Path == path);
+        return PickerPaths.Of(viewModel.Roots);
+    }
+
+    private static FolderPickerNodeViewModel Node(MoveDestinationViewModel viewModel, string path)
+    {
+        return PickerPaths.Node(viewModel.Roots, path);
     }
 
     private static Collection Collection(string name, Folder root)

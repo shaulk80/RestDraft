@@ -52,62 +52,9 @@
           <KeyBinding Gesture="Enter" Command="{Binding OpenSelectedCommand}" />
         </TreeView.KeyBindings>
         <TreeView.Styles>
+          <StyleInclude Source="avares://RestDraft/Styles/FolderTreeStyles.axaml" />
           <Style Selector="TreeViewItem">
             <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
-          </Style>
-          <!-- The expand and collapse button is the whole cell left of the row text, as high as the row, not only the
-               small chevron. Fluent puts the button in a panel with a 12 px margin on each side, set in the template, so
-               a style cannot remove it. The negative margin lets the button reach over it: it spans from the left edge of
-               the row to the text, and the panel keeps its old size, so the text stays where it was. Fluent's template
-               also sizes the border of the button to the glyph, so the button gets a template of its own. -->
-          <Style Selector="TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron">
-            <Setter Property="Margin" Value="-12,0" />
-            <Setter Property="Width" Value="52" />
-            <Setter Property="Height" Value="NaN" />
-            <Setter Property="VerticalAlignment" Value="Stretch" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Template">
-              <ControlTemplate>
-                <Border Background="Transparent">
-                  <Path Name="ChevronPath"
-                        Width="12"
-                        Height="12"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Stretch="Uniform"
-                        Data="{DynamicResource TreeViewItemCollapsedChevronPathData}"
-                        Stroke="{TemplateBinding Foreground}"
-                        StrokeThickness="1" />
-                </Border>
-              </ControlTemplate>
-            </Setter>
-          </Style>
-          <Style Selector="TreeViewItem /template/ ToggleButton#PART_ExpandCollapseChevron:checked /template/ Path#ChevronPath">
-            <Setter Property="Data" Value="{DynamicResource TreeViewItemExpandedChevronPathData}" />
-          </Style>
-          <!-- Fluent narrows the cell of the chevron of a row without children to 12 px, while the cell of a row with children
-               is as wide as the chevron button above, so such a row starts one level too far left, and so do its own
-               children. The cell keeps its normal width and the chevron stays in it, invisible and out of the way of the
-               pointer and the Tab key, so every row of a level starts at the same place. -->
-          <Style Selector="TreeViewItem:empty /template/ Panel#PART_ExpandCollapseChevronContainer">
-            <Setter Property="Width" Value="NaN" />
-          </Style>
-          <Style Selector="TreeViewItem:empty /template/ ToggleButton#PART_ExpandCollapseChevron">
-            <Setter Property="IsVisible" Value="True" />
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="Focusable" Value="False" />
-          </Style>
-          <!-- Collections and folders have an icon and text one size larger than the requests (14), so they stand out. -->
-          <Style Selector="TextBlock.container">
-            <Setter Property="FontSize" Value="15" />
-          </Style>
-          <Style Selector="Path.nodeIcon">
-            <Setter Property="Stroke" Value="{Binding $parent[TreeViewItem].Foreground}" />
-            <Setter Property="StrokeThickness" Value="1.2" />
-            <Setter Property="Width" Value="16" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="VerticalAlignment" Value="Center" />
           </Style>
         </TreeView.Styles>
         <TreeView.DataTemplates>

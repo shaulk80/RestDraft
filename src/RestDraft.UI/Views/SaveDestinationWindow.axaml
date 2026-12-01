@@ -2,12 +2,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RestDraft.UI.ViewModels"
         xmlns:behaviors="using:RestDraft.UI.Behaviors"
+        xmlns:views="using:RestDraft.UI.Views"
         x:Class="RestDraft.UI.Views.SaveDestinationWindow"
         x:DataType="vm:SaveDestinationViewModel"
         Title="Save request"
         Width="420"
         Height="420"
-        CanResize="False"
+        MinWidth="320"
+        MinHeight="320"
         WindowStartupLocation="CenterOwner">
   <Grid Margin="12" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="8">
     <TextBlock Grid.Row="0" Text="Name" />
@@ -16,17 +18,13 @@
              AutomationProperties.Name="Request name"
              behaviors:InitialFocus.IsTarget="True" />
     <TextBlock Grid.Row="2" Text="Save into" />
-    <ListBox Grid.Row="3"
-             ItemsSource="{Binding Folders}"
-             SelectedItem="{Binding SelectedFolder}"
-             AutomationProperties.Name="Save into folder">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:FolderChoice">
-          <TextBlock Text="{Binding Path}" />
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
-    <TextBlock Grid.Row="4" Text="{Binding NameWarning}" Classes="warning" TextWrapping="Wrap" />
+    <views:FolderPickerTree Grid.Row="3"
+                            Confirmed="OnSaveClick"
+                            AutomationProperties.Name="Save into folder" />
+    <!-- A warning with a long name scrolls, so it cannot push the buttons out of a small window. -->
+    <ScrollViewer Grid.Row="4" MaxHeight="64">
+      <TextBlock Text="{Binding NameWarning}" Classes="warning" TextWrapping="Wrap" />
+    </ScrollViewer>
     <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
       <Button Content="Save" IsDefault="True" IsEnabled="{Binding CanSave}" Click="OnSaveClick" />
       <Button Content="Cancel" IsCancel="True" Click="OnCancelClick" />

@@ -23,8 +23,7 @@ public sealed class SaveDestinationPicker : IDestinationPicker
             return Result<SaveDestination?>.Failure(listed.Error!);
         }
 
-        var folders = FolderChoices.From(listed.Value!);
-        if (folders.Count == 0)
+        if (listed.Value!.Count == 0)
         {
             return Result<SaveDestination?>.Failure(ResultErrors.Validation("Create a collection first, then save into it."));
         }
@@ -36,7 +35,7 @@ public sealed class SaveDestinationPicker : IDestinationPicker
 
         var window = new SaveDestinationWindow
         {
-            DataContext = new SaveDestinationViewModel(suggestedName, folders),
+            DataContext = new SaveDestinationViewModel(suggestedName, listed.Value!),
         };
         var destination = await window.ShowDialog<SaveDestination?>(owner);
         return Result<SaveDestination?>.Success(destination);

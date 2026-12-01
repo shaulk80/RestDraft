@@ -1,0 +1,37 @@
+<TreeView xmlns="https://github.com/avaloniaui"
+          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+          xmlns:vm="using:RestDraft.UI.ViewModels"
+          x:Class="RestDraft.UI.Views.FolderPickerTree"
+          x:DataType="vm:IFolderPickerViewModel"
+          ItemsSource="{Binding Roots}"
+          SelectedItem="{Binding SelectedFolder}"
+          BorderBrush="{DynamicResource PanelBorderBrush}"
+          BorderThickness="1">
+  <!-- A tree of collections and folders to choose one folder in, shared by the dialogs that need a folder. -->
+  <TreeView.Styles>
+    <StyleInclude Source="avares://RestDraft/Styles/FolderTreeStyles.axaml" />
+    <Style Selector="TreeViewItem">
+      <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
+    </Style>
+  </TreeView.Styles>
+  <TreeView.DataTemplates>
+    <TreeDataTemplate DataType="vm:FolderPickerNodeViewModel" ItemsSource="{Binding Children}">
+      <StackPanel Orientation="Horizontal"
+                  Spacing="6"
+                  Background="Transparent"
+                  AutomationProperties.Name="{Binding AccessibleName}">
+        <Path Classes="nodeIcon"
+              Data="{DynamicResource CollectionIconData}"
+              IsVisible="{Binding IsCollection}" />
+        <Path Classes="nodeIcon"
+              Data="{DynamicResource FolderIconData}"
+              IsVisible="{Binding IsFolder}" />
+        <TextBlock Classes="container" Text="{Binding Name}" VerticalAlignment="Center" />
+        <TextBlock Text="(current folder)"
+                   Opacity="0.7"
+                   IsVisible="{Binding IsCurrent}"
+                   VerticalAlignment="Center" />
+      </StackPanel>
+    </TreeDataTemplate>
+  </TreeView.DataTemplates>
+</TreeView>
