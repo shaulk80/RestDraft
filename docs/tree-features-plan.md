@@ -1,6 +1,6 @@
 # Collections tree: multi-select, "Move to..." and single-collection display
 
-Status (2026-12-01): decisions agreed with the owner (section 7). PR 1 is merged and was checked by hand; PR 2 is implemented on `feat/tree-move-to` (see `STATUS.md`); PR 3 is not started.
+Status (2026-12-01): decisions agreed with the owner (section 7). PR 1 and PR 2 are merged; on `feat/move-to-folder-tree` the folder picker of PR 2 and that of the save dialog became a tree (D9, see `STATUS.md`); PR 3 is not started.
 
 ## 1. Delivery
 
@@ -91,24 +91,26 @@ Manual, on Windows and on Linux (WSL): real drags of several rows, between colle
 ### 5.1 Behaviour
 
 - "Move to..." is in the menu of a folder or request, and of a multi-selection, in both display modes. Collections do not have it.
-- It opens a dialog with the folders of all collections, as paths ("Collection / Folder / Subfolder"), the same list the save dialog uses. A filter on the tree does not shorten it.
-- The current parent, the moved folders and everything inside them are left out.
-- "Move" is disabled until a folder is chosen, and while the chosen folder already uses one of the names; the dialog says which.
+- It opens a dialog with a tree of all collections and their folders, without requests (D9). A filter on the tree does not shorten it.
+- The moved folders and everything inside them are left out. The current parent is shown, because other folders can lie in it, and is marked "(current folder)".
+- The dialog opens with the current parent selected and focused. The collections are open, and so is the way to the current parent and that folder.
+- "Move" is disabled while the current parent is chosen, and while the chosen folder already uses one of the names; the dialog says which.
+- The dialog can be resized. The save dialog shows the same tree, starting at the first collection, and can be resized too (D9).
 - The items go to the end of their kind in the chosen folder. The folders above it are expanded, the moved items are selected and scrolled into view.
 - Opened with Shift+F10, it moves items without a mouse.
 
 ### 5.2 Steps
 
-1. `ViewModels/MoveDestinationViewModel`: the choices built with `FolderChoices` minus the excluded folders, the chosen one, the clash warning, `CanMove`. The clash check is shared with the service, so both give the same answer.
-2. `Views/MoveDestinationWindow` and `Services/IMoveDestinationPicker` with its implementation, like the save destination picker: a successful `Result` with no value means cancelled. The list takes Enter for itself, so the window passes it on to "Move".
+1. `ViewModels/MoveDestinationViewModel`: the folders without the moved ones (`FolderPickerNodes`, which the save dialog uses too), the chosen one, the clash warning, `CanMove`. The clash check is shared with the service, so both give the same answer.
+2. `Views/MoveDestinationWindow` and `Services/IMoveDestinationPicker` with its implementation, like the save destination picker: a successful `Result` with no value means cancelled. `Views/FolderPickerTree` is the tree of both dialogs. It takes Enter for itself, so it raises `Confirmed` when the dialog can be confirmed. The row styles of the Collections tree are in `Styles/FolderTreeStyles.axaml`, which both trees include.
 3. `TreeMenu` gets the item; `CollectionsTreeViewModel` calls the picker and then the move of PR 1.
 4. After the move, expand all folders above the target, also for when a filter is cleared, keep the moved items selected, scroll to the first of them and give it the keyboard focus, which is lost when the tree is built anew.
 
 ### 5.3 Tests
 
-- `MoveDestinationViewModel`, parameterized: excluded folders for one request, one folder and a mixed selection; clash; nothing to choose.
+- `MoveDestinationViewModel`, parameterized: the folders shown for one request, one folder and a mixed selection; the open folders; the current parent; clash; nothing to choose.
 - View model: chosen, cancelled, picker failed, move failed; expansion and selection afterwards.
-- Headless: the menu item for each row kind and for several rows, the dialog's button states, the accessibility check.
+- Headless: the menu item for each row kind and for several rows, the dialog's tree, its button states and keys, the accessibility check.
 
 Manual: move between collections, into a deeply nested folder, with a filter applied, by keyboard only.
 
@@ -159,6 +161,7 @@ Manual: restart with each mode, import into a collection that is not shown, trac
 | D6 | Filter in single mode | The chosen collection only |
 | D7 | Tracking, save, import and "Move to..." into another collection | The combo switches to it |
 | D8 | Form of the setting | Check box in Settings |
+| D9 | Form of the folder picker of "Move to..." and of the save dialog (2026-12-01, after trying PR 2) | A tree without requests, not a list of paths, in dialogs that can be resized |
 
 ## 8. Out of scope
 
