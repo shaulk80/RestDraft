@@ -30,7 +30,7 @@ public sealed class CollectionTreeService : ICollectionTreeService
             return Failure(ResultErrors.NotFound("The target folder"));
         }
 
-        var found = FindSiblings(collections, move.NodeIds, "The item to move");
+        var found = SiblingNodes.Find(collections, move.NodeIds, "The item to move");
         if (!found.IsSuccess)
         {
             return Failure(found.Error!);
@@ -48,7 +48,7 @@ public sealed class CollectionTreeService : ICollectionTreeService
 
     private static Result ValidateMove(SiblingNodes nodes, NodeMove move)
     {
-        if (nodes.Folders.Any(folder => FolderTree.FindFolder(folder, move.TargetFolderId) is not null))
+        if (nodes.Holds(move.TargetFolderId))
         {
             return Result.Failure(ResultErrors.Validation("A folder cannot be moved into itself."));
         }
@@ -70,7 +70,7 @@ public sealed class CollectionTreeService : ICollectionTreeService
         var detached = Remove(collections, nodes, move.NodeIds);
         var target = CollectionSet.FindByFolder(detached, move.TargetFolderId)!;
         var targetFolder = FolderTree.FindFolder(target.Root, move.TargetFolderId)!;
-        var validation = ChildNameRules.ValidateNewChildren(nodes.Names.ToList(), targetFolder);
+        var validation = nodes.ValidateNamesIn(targetFolder);
         if (!validation.IsSuccess)
         {
             return Failure(validation.Error!);
@@ -90,58 +90,10 @@ public sealed class CollectionTreeService : ICollectionTreeService
 
     private static Result<IReadOnlyList<Collection>> Delete(IReadOnlyList<Collection> collections, IReadOnlyList<Guid> nodeIds)
     {
-        var found = FindSiblings(collections, nodeIds, "The item to delete");
+        var found = SiblingNodes.Find(collections, nodeIds, "The item to delete");
         return found.IsSuccess
             ? Success(Remove(collections, found.Value!, nodeIds))
             : Failure(found.Error!);
-    }
-
-    // The folders and requests with these ids. They must exist, be listed once each and share one parent.
-    private static Result<SiblingNodes> FindSiblings(
-        IReadOnlyList<Collection> collections,
-        IReadOnlyList<Guid> nodeIds,
-        string missingDescription)
-    {
-        if (nodeIds.Count == 0)
-        {
-            return Result<SiblingNodes>.Failure(ResultErrors.Validation("No items were selected."));
-        }
-
-        var wanted = nodeIds.ToHashSet();
-        if (wanted.Count != nodeIds.Count)
-        {
-            return Result<SiblingNodes>.Failure(ResultErrors.Validation("An item was listed more than once."));
-        }
-
-        if (collections.Any(collection => wanted.Contains(collection.Root.Id)))
-        {
-            return Result<SiblingNodes>.Failure(ResultErrors.Validation("The collection root cannot be moved or deleted."));
-        }
-
-        var collection = collections.FirstOrDefault(candidate => FindParent(candidate, nodeIds[0]) is not null);
-        if (collection is null)
-        {
-            return Result<SiblingNodes>.Failure(ResultErrors.NotFound(missingDescription));
-        }
-
-        var parent = FindParent(collection, nodeIds[0])!;
-        var folders = parent.Folders.Where(folder => wanted.Contains(folder.Id)).ToList();
-        var requests = parent.Requests.Where(request => wanted.Contains(request.Id)).ToList();
-        if (folders.Count + requests.Count == wanted.Count)
-        {
-            return Result<SiblingNodes>.Success(new SiblingNodes(collection, parent, folders, requests));
-        }
-
-        var allExist = nodeIds.All(id => collections.Any(candidate => FindParent(candidate, id) is not null));
-        return Result<SiblingNodes>.Failure(allExist
-            ? ResultErrors.Validation("Only items in the same folder can be moved or deleted together.")
-            : ResultErrors.NotFound(missingDescription));
-    }
-
-    // The folder that holds the folder or request with this id.
-    private static Folder? FindParent(Collection collection, Guid nodeId)
-    {
-        return FolderTree.FindFolderParent(collection.Root, nodeId) ?? FolderTree.FindRequestParent(collection.Root, nodeId);
     }
 
     private static List<Collection> Remove(IReadOnlyList<Collection> collections, SiblingNodes nodes, IReadOnlyList<Guid> nodeIds)
