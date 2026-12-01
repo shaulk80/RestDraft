@@ -1,6 +1,6 @@
 # Collections tree: multi-select, "Move to..." and single-collection display
 
-Status (2026-12-01): decisions agreed with the owner (section 7). PR 1 and PR 2 are merged; on `feat/move-to-folder-tree` the folder picker of PR 2 and that of the save dialog became a tree (D9, see `STATUS.md`); PR 3 is not started.
+Status (2026-12-01): decisions agreed with the owner (section 7). PR 1 and PR 2 are merged, as is the change that made the folder picker of PR 2 and that of the save dialog a tree (D9). PR 3 is implemented on `feat/single-collection-tree` (see `STATUS.md`).
 
 ## 1. Delivery
 
@@ -33,7 +33,7 @@ A throwaway headless program tried `TreeView` with `SelectionMode="Multiple"` (2
 | Shift+click, Ctrl+A | Select a range of rows, or all of them (tried on one level only); the tree has no same-parent rule | The rule needs our own selection logic |
 | Shift+Down | Does not extend the selection | No keyboard range selection to restrict |
 | An observable list assigned as `SelectedItems` | The tree highlights its items and writes user changes back to it | The view model can own the selection |
-| Replacing the items of a `ComboBox` | It writes `null` to the bound selection, then the old item again | The collection picker ignores `null` |
+| Replacing the items of a `ComboBox` | It writes `null` to the bound selection, then the old item again | The collection picker ignores `null`. PR 3 found that this is not enough: when the chosen item changes too, the box ends up empty, so the picker selects nothing before it replaces the items |
 
 Not tried before PR 1: a real operating system drag started from a handled press, and compiled bindings of `SelectedItem` and `SelectedItems` together. PR 1 showed that both work, on Windows and on Linux: `SelectedItem` is bound two ways and `SelectedItems` one way, since the tree writes into the list. It also found that the selection collapses when the `SelectedItem` binding echoes a value the tree set itself (`TreeSelection` avoids this), and that the tree's own Ctrl+Space and Ctrl+right click add a row whatever its parent, so the app handles both.
 
@@ -137,7 +137,7 @@ Manual: move between collections, into a deeply nested folder, with a filter app
 2. Refactor: split the load in `CollectionsTreeViewModel` into reading the collections and building the nodes from the cached list, so that choosing a collection needs no reload. Separate the shown collection nodes from `Roots` (the top-level rows), which become `TreeNodeViewModel`. Node lookups walk the collection nodes.
 3. Fix the expansion state for a tree that shows part of the data: `TreeExpansionState` updates the ids of the shown nodes and keeps the others. Today a load replaces the whole set, which would forget the folders of a collection that is not shown.
 4. `ViewModels/CollectionPickerViewModel`: choices (`CollectionChoice` already exists), the chosen one, which ignores `null`, and the shown collection node, whose rename and menu commands the header reuses.
-5. `CollectionsTreeViewModel`: `SetDisplayAsync(single, rememberedId)` (the remembered id counts on the first call only, like the View menu state in `WorkspaceLayoutViewModel.Apply`); `Reveal` and the load switch the shown collection; `SelectedCollectionId` and the create commands fall back to it.
+5. `CollectionsTreeViewModel`: `SetDisplay(single, rememberedId)` (the remembered id counts on the first call only, like the View menu state in `WorkspaceLayoutViewModel.Apply`; not async, since nothing is read); `Reveal` and the load switch the shown collection; `SelectedCollectionId` and the create commands fall back to it. The collections last read and the rows built from them moved to `ViewModels/TreeContent`.
 6. View: `Views/CollectionPickerView` (combo, name box, menu button, accessible names). `TreeContextMenu` opens for a row or for the shown collection. Presses outside tree rows must neither start a drag nor select a node. `TreeDragDrop` accepts the empty area in this mode.
 7. `MainWindowViewModel` passes the setting to the sidebar before the first load, and stores the shown collection through `WorkspaceLayoutViewModel` with the other state saved at close.
 
