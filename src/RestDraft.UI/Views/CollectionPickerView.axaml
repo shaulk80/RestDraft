@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RestDraft.UI.ViewModels"
+             xmlns:behaviors="using:RestDraft.UI.Behaviors"
+             x:Class="RestDraft.UI.Views.CollectionPickerView"
+             x:DataType="vm:CollectionPickerViewModel"
+             IsVisible="{Binding IsShown, FallbackValue=False}">
+  <!-- Shown above the tree when it shows one collection at a time. The name box takes the place of the list while the
+       chosen collection is renamed. Nothing here is bound to a node of the tree, so the gestures on rows ignore it.
+       The tooltips open above their control, because the menu and the list open below it. -->
+  <DockPanel>
+    <Button x:Name="MenuButton"
+            DockPanel.Dock="Right"
+            Classes="tool tipAbove"
+            Margin="4,0,0,0"
+            VerticalAlignment="Stretch"
+            VerticalContentAlignment="Center"
+            Content="..."
+            IsEnabled="{Binding HasChoices}"
+            ToolTip.Tip="Collection menu"
+            AutomationProperties.Name="Collection menu" />
+    <Panel>
+      <ComboBox x:Name="Collections"
+                Classes="tipAbove"
+                HorizontalAlignment="Stretch"
+                ItemsSource="{Binding Choices}"
+                SelectedItem="{Binding SelectedChoice}"
+                IsEnabled="{Binding HasChoices}"
+                IsVisible="{Binding !Collection.IsEditing, FallbackValue=True}"
+                ToolTip.Tip="{Binding SelectedChoice.Name}"
+                AutomationProperties.Name="Collection">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:CollectionChoice">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBox x:Name="NameBox"
+               behaviors:InPlaceEdit.CommitOnLostFocus="{Binding Collection.CommitRenameCommand}"
+               Text="{Binding Collection.EditName}"
+               IsVisible="{Binding Collection.IsEditing, FallbackValue=False}"
+               AutomationProperties.Name="New name">
+        <TextBox.KeyBindings>
+          <KeyBinding Gesture="Enter" Command="{Binding Collection.AcceptRenameCommand}" />
+          <KeyBinding Gesture="Escape" Command="{Binding Collection.CancelRenameCommand}" />
+        </TextBox.KeyBindings>
+      </TextBox>
+    </Panel>
+  </DockPanel>
+</UserControl>

@@ -1,20 +1,32 @@
 namespace RestDraft.UI.ViewModels;
 
-// The folders and collections the user has open, kept while the tree is built anew. While a filter is applied every node
-// is open, so the matches can be seen. The open nodes the user chose are kept aside and come back when the filter is
-// cleared.
+// The folders and collections the user has open, kept while the tree is built anew, also those of a collection that is
+// not shown at the moment. While a filter is applied every node is open, so the matches can be seen. The open nodes the
+// user chose are kept aside and come back when the filter is cleared.
 public sealed class TreeExpansionState
 {
-    private HashSet<Guid> _expandedIds = [];
+    private readonly HashSet<Guid> _expandedIds = [];
     private bool _isShownFiltered;
 
-    // Takes the state of the nodes on screen before they are replaced. A filtered tree is all open, so it says nothing
-    // about what the user chose.
+    // Takes the state of the nodes on screen before they are replaced. It says nothing about the nodes that are not on
+    // screen. A filtered tree is all open, so it says nothing about what the user chose.
     public void Capture(IEnumerable<TreeNodeViewModel> shownNodes)
     {
-        if (!_isShownFiltered)
+        if (_isShownFiltered)
         {
-            _expandedIds = shownNodes.Where(node => node.IsExpanded).Select(node => node.Id).ToHashSet();
+            return;
+        }
+
+        foreach (var node in shownNodes)
+        {
+            if (node.IsExpanded)
+            {
+                _expandedIds.Add(node.Id);
+            }
+            else
+            {
+                _expandedIds.Remove(node.Id);
+            }
         }
     }
 

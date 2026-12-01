@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
 using RestDraft.Application.Collections;
-using RestDraft.Application.Search;
 using RestDraft.Domain.Collections;
 using RestDraft.Domain.Results;
 using RestDraft.UI.Commands;
@@ -28,8 +27,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     private readonly AsyncRelayCommand _deleteSelectedCommand;
     private readonly AsyncRelayCommand _moveSelectedCommand;
     private readonly RelayCommand _openSelectedCommand;
-    private readonly TreeExpansionState _expansion = new();
-    private IReadOnlyList<Collection> _allCollections = [];
+    private readonly TreeContent _content;
     private bool _isFilteredEmpty;
     private string _statusMessage = string.Empty;
 
@@ -48,6 +46,8 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         _confirmations = confirmations;
         _moveDestinations = moveDestinations;
         Search = new SearchViewModel(ApplySearchAsync);
+        Picker = new CollectionPickerViewModel(ShowChosenCollection);
+        _content = new TreeContent(this, Picker);
         _newCollectionCommand = new AsyncRelayCommand(CreateCollectionAsync, () => true);
         _newFolderCommand = new AsyncRelayCommand(CreateFolderInSelectedAsync, HasOnePlaceToCreateIn);
         _newRequestCommand = new AsyncRelayCommand(CreateRequestInSelectedAsync, HasOnePlaceToCreateIn);
@@ -75,7 +75,11 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
     public event EventHandler? TreeChanged;
 
-    public ObservableCollection<CollectionNodeViewModel> Roots { get; } = [];
+    // The top-level rows: the collections, or, with one collection shown at a time, what that one holds.
+    public ObservableCollection<TreeNodeViewModel> Roots => _content.Rows;
+
+    // The list of collections above the tree, for showing one at a time.
+    public CollectionPickerViewModel Picker { get; }
 
     // The search popup edits this. The tree shows what the applied filter finds.
     public SearchViewModel Search { get; }
@@ -97,17 +101,21 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     }
 
     // Whether there is any collection, even if a filter hides all of them.
-    public bool HasCollections => _allCollections.Count > 0;
+    public bool HasCollections => _content.Collections.Count > 0;
 
-    // The collection that holds the selected node, or null when nothing is selected.
+    // The collection that holds the selected node. With nothing selected it is the shown collection, or null while the
+    // whole tree is shown.
     public Guid? SelectedCollectionId
     {
         get
         {
-            var selectedId = SelectedNode?.Id;
-            return Roots.FirstOrDefault(root => root.Id == selectedId || Flatten(root).Any(node => node.Id == selectedId))?.Id;
+            var node = CreationTarget;
+            return node?.Ancestors().LastOrDefault(node).Id;
         }
     }
+
+    // The collection to return to at the next start.
+    public Guid? ShownCollectionId => Picker.CollectionId;
 
     // From the settings. A single click on a request opens it. Otherwise it takes a double-click.
     public bool OpensOnSingleClick { get; set; }
@@ -120,7 +128,8 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
     public ICommand NewCollectionCommand => _newCollectionCommand;
 
-    // The toolbar buttons create inside the selected node (next to it, for a request). They need one selected row.
+    // The toolbar buttons create inside the selected node (next to it, for a request), or, with nothing selected, in the
+    // shown collection. They do nothing for several rows.
     public ICommand NewFolderCommand => _newFolderCommand;
 
     public ICommand NewRequestCommand => _newRequestCommand;
@@ -132,27 +141,59 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
     public ICommand OpenSelectedCommand => _openSelectedCommand;
 
+    // Applies the setting. The remembered collection counts on the first call only. The selected rows stay selected, as
+    // far as they still have a row.
+    public void SetDisplay(bool showsOneCollection, Guid? rememberedCollectionId)
+    {
+        Picker.Restore(rememberedCollectionId);
+        if (showsOneCollection == Picker.IsShown)
+        {
+            return;
+        }
+
+        var selectedIds = SelectedIds();
+        Guid? expandId = null;
+        if (showsOneCollection)
+        {
+            Picker.TurnOn(_content.Collections, SelectedCollectionId);
+        }
+        else
+        {
+            // The collection that was shown stays in view.
+            expandId = Picker.CollectionId;
+            Picker.TurnOff();
+        }
+
+        Build(selectedIds, expandId, selectedIds.ToHashSet());
+    }
+
     public bool WasExpanded(Guid id)
     {
-        return _expansion.IsExpanded(id, Search.IsActive);
+        return _content.IsExpanded(id, Search.IsActive);
     }
 
-    // A node that is shown. A request the filter hides has none.
+    // A node that is shown. A request the filter hides, or one of a collection that is not shown, has none.
     public RequestNodeViewModel? FindRequest(Guid requestId)
     {
-        return AllNodes().OfType<RequestNodeViewModel>().FirstOrDefault(node => node.Id == requestId);
+        return _content.FindRow(requestId) as RequestNodeViewModel;
     }
 
-    // Selects a shown node and expands what holds it. An id without a node leaves the tree as it is.
+    // Selects a node and expands what holds it, after choosing its collection if one is shown at a time. An id that gets
+    // no row, such as one the filter hides, leaves the tree as it is.
     public TreeNodeViewModel? Reveal(Guid nodeId)
     {
-        var node = AllNodes().FirstOrDefault(candidate => candidate.Id == nodeId);
+        if (_content.OtherCollectionThatShows(nodeId, Search.Filter) is { } collectionId)
+        {
+            ShowCollection(collectionId);
+        }
+
+        var node = _content.FindRow(nodeId);
         if (node is null)
         {
             return null;
         }
 
-        foreach (var parent in Above(node))
+        foreach (var parent in node.Ancestors())
         {
             parent.IsExpanded = true;
         }
@@ -170,7 +211,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     // The tree shows only what the filter finds, so the open tabs are matched against all requests, not the shown ones.
     public string? FindRequestName(Guid requestId)
     {
-        return CollectionSet.FindRequest(_allCollections, requestId)?.Name;
+        return CollectionSet.FindRequest(_content.Collections, requestId)?.Name;
     }
 
     // The node with the id is selected after the reload, and kept visible even if the filter does not match it. That is
@@ -188,19 +229,12 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     // The selected rows stay selected, as far as the filter shows them.
     private async Task ApplySearchAsync()
     {
-        var selectedIds = Selection.InTreeOrder().Select(node => node.Id).ToList();
-        await LoadAsync(selectedIds, null, new HashSet<Guid>());
+        await LoadAsync(SelectedIds(), null, new HashSet<Guid>());
     }
 
     // False when the collections could not be read, so the tree still shows what it showed.
     private async Task<bool> LoadAsync(IReadOnlyList<Guid> selectIds, Guid? expandId, IReadOnlySet<Guid> keepVisibleIds)
     {
-        _expansion.Capture(AllNodes());
-        if (expandId is { } parentId)
-        {
-            _expansion.Expand(parentId);
-        }
-
         var loaded = await _collections.ListAsync(CancellationToken.None);
         if (!loaded.IsSuccess)
         {
@@ -208,20 +242,37 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             return false;
         }
 
-        _allCollections = loaded.Value!;
-        Selection.SelectOnly(null);
-        Roots.Clear();
-        foreach (var collection in CollectionSearch.Apply(_allCollections, Search.Filter, keepVisibleIds))
-        {
-            Roots.Add(new CollectionNodeViewModel(this, collection));
-        }
-
-        _expansion.Shown(Search.IsActive);
-        IsFilteredEmpty = Search.IsActive && Roots.Count == 0;
-        Selection.Select(AllNodes().Where(node => selectIds.Contains(node.Id)).ToList());
+        _content.Take(loaded.Value!, selectIds.Count > 0 ? selectIds[0] : null);
+        Build(selectIds, expandId, keepVisibleIds);
         StatusMessage = string.Empty;
         TreeChanged?.Invoke(this, EventArgs.Empty);
         return true;
+    }
+
+    // Builds the rows from the collections last read, and selects those with the ids.
+    private void Build(IReadOnlyList<Guid> selectIds, Guid? expandId, IReadOnlySet<Guid> keepVisibleIds)
+    {
+        Selection.SelectOnly(null);
+        _content.Build(Search.Filter, keepVisibleIds, expandId);
+        IsFilteredEmpty = Search.IsActive && Roots.Count == 0;
+        Selection.Select(_content.AllRows().Where(node => selectIds.Contains(node.Id)).ToList());
+        // The shown collection is a place to create in, so the toolbar depends on it too.
+        RaiseCanCreateChanged();
+    }
+
+    private void ShowChosenCollection(Guid collectionId)
+    {
+        ShowCollection(collectionId);
+        StatusMessage = string.Empty;
+    }
+
+    // Shows another collection without reading anew. A rename in the header ends, as when the focus leaves it.
+    private void ShowCollection(Guid collectionId)
+    {
+        var renamed = Picker.Collection is { IsEditing: true } collection ? collection : null;
+        Picker.Choose(collectionId);
+        Build([], null, new HashSet<Guid>());
+        renamed?.CommitRenameCommand.Execute(null);
     }
 
     public void OpenRequest(Guid requestId)
@@ -265,6 +316,14 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         }
 
         return new TreeMenu(row, Selection.IsMultiple, _deleteSelectedCommand, _moveSelectedCommand);
+    }
+
+    // The menu of the shown collection, which has no row to open it on. Null without a shown collection.
+    public TreeMenu? OpenCollectionMenu()
+    {
+        return Picker.Collection is { } collection
+            ? new TreeMenu(collection, false, _deleteSelectedCommand, _moveSelectedCommand)
+            : null;
     }
 
     // Enter commits like leaving the box does. After the name of a new request it also asks for the URL, whether the
@@ -312,7 +371,9 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             return;
         }
 
-        await ReloadAsync(node.Id);
+        // The shown collection has no row to select, so its rename leaves the selection as it is.
+        var selectIds = node.IsCollection && Picker.IsShown ? SelectedIds() : [node.Id];
+        await ReloadSelectingAsync(selectIds, null);
     }
 
     // Nothing is deleted unless the user confirms. Open tabs of a deleted request are closed by the window.
@@ -429,10 +490,10 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             return;
         }
 
-        foreach (var parent in Above(node))
+        foreach (var parent in node.Ancestors())
         {
             parent.IsExpanded = true;
-            _expansion.Expand(parent.Id);
+            _content.KeepOpen(parent.Id);
         }
 
         NodeRevealed?.Invoke(node);
@@ -495,9 +556,17 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         }
     }
 
+    // The selected row, or else the shown collection.
+    private TreeNodeViewModel? CreationTarget => SelectedNode ?? Picker.Collection;
+
     private bool HasOnePlaceToCreateIn()
     {
-        return SelectedNode is not null && !Selection.IsMultiple;
+        return CreationTarget is not null && !Selection.IsMultiple;
+    }
+
+    private List<Guid> SelectedIds()
+    {
+        return Selection.InTreeOrder().Select(node => node.Id).ToList();
     }
 
     private void ReportIgnoredSelection(bool isAccepted)
@@ -516,13 +585,18 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             RaisePropertyChanged(nameof(SelectedNode));
         }
 
+        RaiseCanCreateChanged();
+    }
+
+    private void RaiseCanCreateChanged()
+    {
         _newFolderCommand.RaiseCanExecuteChanged();
         _newRequestCommand.RaiseCanExecuteChanged();
     }
 
     private async Task CreateFolderInSelectedAsync()
     {
-        if (SelectedNode is { } node)
+        if (CreationTarget is { } node)
         {
             await CreateFolderAsync(node);
         }
@@ -530,7 +604,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
 
     private async Task CreateRequestInSelectedAsync()
     {
-        if (SelectedNode is { } node)
+        if (CreationTarget is { } node)
         {
             await CreateRequestAsync(node);
         }
@@ -545,8 +619,11 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             return;
         }
 
-        await ReloadAsync(result.Value);
-        SelectedNode?.BeginRename();
+        // Its row is selected, or, with one collection shown at a time, it is shown and named in the header.
+        if (await ReloadSelectingAsync([result.Value], null))
+        {
+            (SelectedNode ?? Picker.Collection)?.BeginRename();
+        }
     }
 
     private Task<Result> RenameNodeAsync(TreeNodeViewModel node, string name)
@@ -569,24 +646,5 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
             RequestNodeViewModel => _requests.DeleteAsync(node.Id, CancellationToken.None),
             _ => Task.FromResult(Result.Failure(ResultErrors.Validation("This item cannot be deleted."))),
         };
-    }
-
-    // The folders and the collection that hold the node, the closest first.
-    private static IEnumerable<TreeNodeViewModel> Above(TreeNodeViewModel node)
-    {
-        for (var parent = node.Parent; parent is not null; parent = parent.Parent)
-        {
-            yield return parent;
-        }
-    }
-
-    private IEnumerable<TreeNodeViewModel> AllNodes()
-    {
-        return Roots.SelectMany(root => Flatten(root));
-    }
-
-    private static IEnumerable<TreeNodeViewModel> Flatten(TreeNodeViewModel node)
-    {
-        return [node, .. node.Children.SelectMany(child => Flatten(child))];
     }
 }

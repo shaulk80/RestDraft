@@ -147,6 +147,26 @@ public class ActiveRequestTrackerTests
         Assert.That(_sidebar.SelectedNode, Is.SameAs(_sidebar.Roots[0]));
     }
 
+    [Test]
+    public async Task WithOneCollectionShownTrackingChoosesTheCollectionOfTheActiveRequest()
+    {
+        var health = new RequestDefinition { Id = Guid.NewGuid(), Name = "Health" };
+        var operations = new Collection(Guid.NewGuid(), "Operations", new Folder(Guid.NewGuid(), string.Empty, [], [health]));
+        _fixtures.SetCollections([_fixtures.Shop, operations]);
+        SetStored(health);
+        _sidebar.SetDisplay(true, null);
+        await _sidebar.ReloadAsync();
+        _layout.IsTrackingActiveRequest = true;
+
+        await _tabs.OpenRequestAsync(health.Id);
+        var shownForHealth = _sidebar.ShownCollectionId;
+        await _tabs.OpenRequestAsync(_fixtures.Login.Id);
+
+        Assert.That(shownForHealth, Is.EqualTo(operations.Id));
+        Assert.That(_sidebar.ShownCollectionId, Is.EqualTo(_fixtures.Shop.Id));
+        Assert.That(_sidebar.SelectedNode?.Id, Is.EqualTo(_fixtures.Login.Id));
+    }
+
     private TreeNodeViewModel FolderOfLogin()
     {
         return _sidebar.Roots[0].Children.Single(node => node.Id == _fixtures.Users.Id);

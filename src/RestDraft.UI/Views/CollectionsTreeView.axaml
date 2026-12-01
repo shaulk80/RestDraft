@@ -3,12 +3,13 @@
              xmlns:vm="using:RestDraft.UI.ViewModels"
              xmlns:behaviors="using:RestDraft.UI.Behaviors"
              xmlns:controls="using:RestDraft.UI.Controls"
+             xmlns:views="using:RestDraft.UI.Views"
              x:Class="RestDraft.UI.Views.CollectionsTreeView"
              x:DataType="vm:CollectionsTreeViewModel">
   <Grid x:Name="ContentGrid">
     <DockPanel Margin="8" LastChildFill="True">
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="0,0,0,8">
-        <Button Classes="tool"
+        <Button Classes="tool tipAbove"
                 Command="{Binding NewCollectionCommand}"
                 ToolTip.Tip="New collection"
                 AutomationProperties.Name="New collection">
@@ -17,7 +18,7 @@
             <TextBlock Text="+" />
           </StackPanel>
         </Button>
-        <Button Classes="tool"
+        <Button Classes="tool tipAbove"
                 Command="{Binding NewFolderCommand}"
                 ToolTip.Tip="New folder in the selected collection or folder"
                 AutomationProperties.Name="New folder">
@@ -26,7 +27,7 @@
             <TextBlock Text="+" />
           </StackPanel>
         </Button>
-        <Button Classes="tool"
+        <Button Classes="tool tipAbove"
                 Command="{Binding NewRequestCommand}"
                 ToolTip.Tip="New request in the selected collection or folder"
                 AutomationProperties.Name="New request">
@@ -36,6 +37,10 @@
           </StackPanel>
         </Button>
       </StackPanel>
+      <views:CollectionPickerView x:Name="PickerView"
+                                  DockPanel.Dock="Top"
+                                  Margin="0,0,0,8"
+                                  DataContext="{Binding Picker}" />
       <TextBlock DockPanel.Dock="Top"
                  Margin="0,0,0,8"
                  Text="Nothing matches the filter."

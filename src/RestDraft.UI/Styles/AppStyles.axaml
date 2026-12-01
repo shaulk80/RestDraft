@@ -132,6 +132,12 @@
     <Setter Property="FontWeight" Value="Bold" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <!-- A tooltip just above its control, for controls whose room below must stay free: for a list they open, or for the
+       control under them. By default a tooltip goes below the pointer, 20 pixels down. -->
+  <Style Selector=":is(Control).tipAbove">
+    <Setter Property="ToolTip.Placement" Value="Top" />
+    <Setter Property="ToolTip.VerticalOffset" Value="0" />
+  </Style>
   <Style Selector="GridSplitter">
     <Setter Property="Background" Value="Transparent" />
   </Style>

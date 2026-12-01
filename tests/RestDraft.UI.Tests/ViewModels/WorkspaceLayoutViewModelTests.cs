@@ -170,6 +170,20 @@ public class WorkspaceLayoutViewModelTests
         Assert.That(stored.TrackActiveRequest, Is.EqualTo(isTracking));
     }
 
+    // A splitter stores the settings long before the tree says which collection it shows now.
+    [Test]
+    public async Task TheShownCollectionIsKeptByAWidthAndTakenFromTheSettingsOnlyTheFirstTime()
+    {
+        var shownId = Guid.NewGuid();
+        _layout.Apply(AppSettings.Default with { ShownCollectionId = shownId });
+        _layout.Apply(AppSettings.Default);
+
+        await _layout.RememberSidebarWidthAsync(300);
+
+        var stored = (await _settings.GetAsync(CancellationToken.None)).Value!;
+        Assert.That(stored.ShownCollectionId, Is.EqualTo(shownId));
+    }
+
     [Test]
     public async Task HidingAPanelKeepsItsWidth()
     {

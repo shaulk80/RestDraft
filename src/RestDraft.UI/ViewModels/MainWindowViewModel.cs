@@ -111,7 +111,8 @@ public sealed class MainWindowViewModel : ViewModelBase
         private set => SetProperty(ref _theme, value);
     }
 
-    // Takes the settings that the window itself uses: the panel widths, the click that opens a request and the theme.
+    // Takes the settings that the window itself uses: the panel widths, how the tree shows the collections, the click
+    // that opens a request and the theme.
     public async Task ApplySettingsAsync()
     {
         var loaded = await _settings.GetAsync(CancellationToken.None);
@@ -122,6 +123,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         }
 
         Layout.Apply(loaded.Value!);
+        Sidebar.SetDisplay(loaded.Value!.ShowSingleCollection, loaded.Value!.ShownCollectionId);
         Sidebar.OpensOnSingleClick = loaded.Value!.OpenOnSingleClick;
         Theme = loaded.Value!.Theme;
     }
@@ -136,8 +138,10 @@ public sealed class MainWindowViewModel : ViewModelBase
         ReportFailure(await Layout.RememberResponseWidthAsync(width));
     }
 
+    // The choices of the View menu, and the collection that the tree shows.
     public async Task RememberVisibilityAsync()
     {
+        Layout.ShownCollectionId = Sidebar.ShownCollectionId;
         ReportFailure(await Layout.RememberVisibilityAsync());
     }
 

@@ -93,6 +93,21 @@ public abstract class TreeNodeViewModel : ViewModelBase
 
     public ICommand NewCollectionCommand { get; }
 
+    // The folders and the collection that hold the node, the closest first.
+    public IEnumerable<TreeNodeViewModel> Ancestors()
+    {
+        for (var parent = Parent; parent is not null; parent = parent.Parent)
+        {
+            yield return parent;
+        }
+    }
+
+    // The node and everything inside it, in the order in which the tree shows them.
+    public IEnumerable<TreeNodeViewModel> SelfAndDescendants()
+    {
+        return [this, .. Children.SelectMany(child => child.SelfAndDescendants())];
+    }
+
     public void BeginRename()
     {
         StartRename(isNewRequest: false);

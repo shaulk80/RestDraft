@@ -19,6 +19,12 @@ public static class CollectionSet
         return collections.FirstOrDefault(collection => FolderTree.FindRequestParent(collection.Root, requestId) is not null);
     }
 
+    // The collection that has the id, or holds the folder or request with it.
+    public static Collection? FindByNode(IReadOnlyList<Collection> collections, Guid nodeId)
+    {
+        return Find(collections, nodeId) ?? FindByFolder(collections, nodeId) ?? FindByRequest(collections, nodeId);
+    }
+
     public static RequestDefinition? FindRequest(IReadOnlyList<Collection> collections, Guid requestId)
     {
         return collections

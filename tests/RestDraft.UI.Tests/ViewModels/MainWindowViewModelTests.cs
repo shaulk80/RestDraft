@@ -311,6 +311,76 @@ public class MainWindowViewModelTests
         Assert.That(window.Sidebar.OpensOnSingleClick, Is.True);
     }
 
+    [TestCase(true, "Operations")]
+    [TestCase(false, "Shop,Operations")]
+    public async Task ApplySettingsGivesTheTreeItsDisplayAndTheRememberedCollection(bool showsOneCollection, string rows)
+    {
+        var operations = AddOperations();
+        var settings = SettingsServiceFactory.Create(
+            AppSettings.Default with { ShowSingleCollection = showsOneCollection, ShownCollectionId = operations.Id });
+        var window = CreateWindow(A.Fake<IRequestSender>(), settings);
+
+        await window.ApplySettingsAsync();
+        await window.Sidebar.ReloadAsync();
+
+        var shown = showsOneCollection
+            ? window.Sidebar.Picker.Collection!.Name
+            : string.Join(",", window.Sidebar.Roots.Select(root => root.Name));
+        Assert.That(shown, Is.EqualTo(rows));
+        Assert.That(window.Sidebar.ShownCollectionId, Is.EqualTo(operations.Id));
+    }
+
+    [Test]
+    public async Task TheSettingsDialogSwitchesTheDisplayWhenItCloses()
+    {
+        var settings = SettingsServiceFactory.Create();
+        var dialogs = A.Fake<ISettingsDialogs>();
+        A.CallTo(() => dialogs.ShowAsync(A<CancellationToken>._))
+            .Invokes(() => settings.SaveAsync(AppSettings.Default with { ShowSingleCollection = true }, CancellationToken.None))
+            .Returns(Task.CompletedTask);
+        var window = CreateWindow(A.Fake<IRequestSender>(), settings, dialogs);
+        await window.ApplySettingsAsync();
+        await window.Sidebar.ReloadAsync();
+
+        window.SettingsCommand.Execute(null);
+
+        Assert.That(window.Sidebar.Picker.IsShown, Is.True);
+        Assert.That(window.Sidebar.Roots.Select(root => root.Name), Is.EqualTo(new[] { _fixtures.Users.Name }));
+    }
+
+    [Test]
+    public async Task TheShownCollectionIsStoredWithTheChoicesOfTheViewMenu()
+    {
+        var operations = AddOperations();
+        var settings = SettingsServiceFactory.Create(AppSettings.Default with { ShowSingleCollection = true });
+        var window = CreateWindow(A.Fake<IRequestSender>(), settings);
+        await window.ApplySettingsAsync();
+        await window.Sidebar.ReloadAsync();
+        window.Sidebar.Picker.SelectedChoice = window.Sidebar.Picker.Choices.Single(choice => choice.Id == operations.Id);
+
+        await window.RememberVisibilityAsync();
+
+        var stored = (await settings.GetAsync(CancellationToken.None)).Value!;
+        Assert.That(stored.ShownCollectionId, Is.EqualTo(operations.Id));
+        Assert.That(stored.ShowSingleCollection, Is.True);
+    }
+
+    [Test]
+    public async Task ShowingAnotherCollectionKeepsTheTabsOfTheOthersOpen()
+    {
+        var operations = AddOperations();
+        var window = CreateWindow(A.Fake<IRequestSender>(), SettingsServiceFactory.Create(AppSettings.Default with { ShowSingleCollection = true }));
+        await window.ApplySettingsAsync();
+        await window.Sidebar.ReloadAsync();
+        await window.OpenRequestAsync(_fixtures.Login.Id);
+
+        window.Sidebar.Picker.SelectedChoice = window.Sidebar.Picker.Choices.Single(choice => choice.Id == operations.Id);
+        await window.Sidebar.ReloadAsync();
+
+        Assert.That(window.TabStrip.Tabs, Has.Count.EqualTo(1));
+        Assert.That(window.TabStrip.Tabs[0].RequestId, Is.EqualTo(_fixtures.Login.Id));
+    }
+
     [Test]
     public async Task FailureToStoreAWidthIsShownInTheMessageLine()
     {
@@ -342,6 +412,14 @@ public class MainWindowViewModelTests
             settingsService,
             dialogs ?? A.Fake<ISettingsDialogs>(),
             exchange ?? A.Fake<IExchangeDialogs>());
+    }
+
+    // A second collection, after "Shop".
+    private Collection AddOperations()
+    {
+        var operations = new Collection(Guid.NewGuid(), "Operations", TreeFixtures.CreateFolder(string.Empty));
+        _fixtures.SetCollections([_fixtures.Shop, operations]);
+        return operations;
     }
 
     private static RequestDefinition CreateUnsavedDefinition()

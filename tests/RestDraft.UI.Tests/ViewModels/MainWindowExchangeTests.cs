@@ -95,6 +95,35 @@ public class MainWindowExchangeTests
         A.CallTo(() => _exchange.ImportAsync(_fixtures.Shop.Id, A<CancellationToken>._)).MustHaveHappenedOnceExactly();
     }
 
+    [TestCase(nameof(MainWindowViewModel.ImportCommand))]
+    [TestCase(nameof(MainWindowViewModel.ImportFromUrlCommand))]
+    [TestCase(nameof(MainWindowViewModel.ExportCommand))]
+    public async Task WithOneCollectionShownItIsOfferedAsTheTargetWithoutASelection(string commandName)
+    {
+        _window.Sidebar.SetDisplay(true, null);
+        var offered = new List<Guid?>();
+        A.CallTo(() => _exchange.ImportAsync(A<Guid?>._, A<CancellationToken>._))
+            .Invokes((Guid? id, CancellationToken _) => offered.Add(id))
+            .Returns(Task.FromResult(ExchangeOutcome.Cancelled));
+        A.CallTo(() => _exchange.ImportFromUrlAsync(A<Guid?>._, A<CancellationToken>._))
+            .Invokes((Guid? id, CancellationToken _) => offered.Add(id))
+            .Returns(Task.FromResult(ExchangeOutcome.Cancelled));
+        A.CallTo(() => _exchange.ExportAsync(A<Guid?>._, A<CancellationToken>._))
+            .Invokes((Guid? id, CancellationToken _) => offered.Add(id))
+            .Returns(Task.FromResult(ExchangeOutcome.Cancelled));
+        var command = commandName switch
+        {
+            nameof(MainWindowViewModel.ImportCommand) => _window.ImportCommand,
+            nameof(MainWindowViewModel.ImportFromUrlCommand) => _window.ImportFromUrlCommand,
+            _ => _window.ExportCommand,
+        };
+
+        command.Execute(null);
+        await WaitUntil(() => offered.Count > 0);
+
+        Assert.That(offered, Is.EqualTo(new Guid?[] { _fixtures.Shop.Id }));
+    }
+
     [Test]
     public async Task AFailedImportIsShownAsAnError()
     {
