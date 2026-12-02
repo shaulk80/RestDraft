@@ -60,7 +60,7 @@ Machine / VM: ______________________  Build: ______________  Date: ____________
 |---|---|---|---|
 | 1 | Download or copy the zip to the machine, so it carries the mark of the web | | |
 | 2 | Unzip and run `RestDraft.exe` | Record exactly what happens: runs, SmartScreen prompt, or blocked. All the DLLs carry the mark of the web too: record whether any is blocked (the window opens and renders text, and requests work) | |
-| 3 | If it is blocked: **stop and revisit signing (Q7 in ARCHITECTURE_PLAN.md) before the release** | | |
+| 3 | If it is blocked: **stop and revisit signing (Q7 in architecture.md) before the release** | | |
 
 Result for the 0.3.0 folder package (exe + DLLs): checked by the owner and works as expected, reported on 2026-11-24. Machine, build and the exact behavior were not recorded.
 
@@ -109,7 +109,7 @@ Added after 0.3.0: the open dialog starts on "All supported files" and shows `*.
 
 ### Re-check of the exe + DLLs package (2026-11-18)
 
-Same machine and WSL as above. The package stopped being single-file (decision of 2026-11-18, `docs/ARCHITECTURE_PLAN.md` section 3.2). Built in WSL from a copy of the tree in the Linux home folder, with .NET SDK 10.0.115 and PowerShell 7.6.10, by `pwsh ./scripts/build.ps1 -Runtimes linux-x64`. Not repeated: the manual checks 1 to 13 above (only that the window opens and the app runs).
+Same machine and WSL as above. The package stopped being single-file (decision of 2026-11-18, `docs/architecture.md` section 3.2). Built in WSL from a copy of the tree in the Linux home folder, with .NET SDK 10.0.115 and PowerShell 7.6.10, by `pwsh ./scripts/build.ps1 -Runtimes linux-x64`. Not repeated: the manual checks 1 to 13 above (only that the window opens and the app runs).
 
 | # | Check | Result |
 |---|---|---|

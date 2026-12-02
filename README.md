@@ -146,7 +146,7 @@ The Linux package is built on a Linux host (the CI Linux job does it): `pwsh ./s
 
 The script restores packages, checks the licenses of all dependencies, builds (nullable warnings and the rules listed in `.editorconfig` fail the build; other analyzer findings are warnings), runs the tests and reports coverage (a warning below 80% for the domain and application layers), publishes `win-x64` self-contained (the executable, its DLLs and native libraries in one folder, not a single file), adds the license and notice files to that folder, zips it to `dist/RestDraft-win-x64.zip`, writes `dist/SHA256SUMS.txt`, and checks the unzipped package: the license files are in it, and the program started from it creates its `data` folder. Close the sample API before running it if you started it.
 
-Project layout and design are described in [ARCHITECTURE_PLAN.md](docs/ARCHITECTURE_PLAN.md) and [implementation-plan.md](docs/implementation-plan.md). The current state is in [STATUS.md](docs/STATUS.md).
+Project layout and design are described in [architecture.md](docs/architecture.md) (the decisions) and [design.md](docs/design.md) (how the code is built). The current state is in [status.md](docs/status.md) and the plan in [plan.md](docs/plan.md).
 
 ## Code signing policy
 
