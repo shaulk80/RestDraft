@@ -23,6 +23,7 @@ public sealed class TabStripViewModel : ViewModelBase
     private readonly AsyncRelayCommand _saveSelectedCommand;
     private readonly AsyncRelayCommand _sendSelectedCommand;
     private readonly AsyncRelayCommand _saveAllCommand;
+    private readonly AsyncRelayCommand _closeAllCommand;
     private readonly RelayCommand _nextRecentTabCommand;
     private readonly RelayCommand _previousRecentTabCommand;
     private readonly RecentTabs _recent = new();
@@ -48,6 +49,7 @@ public sealed class TabStripViewModel : ViewModelBase
         _saveSelectedCommand = new AsyncRelayCommand(SaveSelectedAsync, () => true);
         _sendSelectedCommand = new AsyncRelayCommand(SendSelectedAsync, () => true);
         _saveAllCommand = new AsyncRelayCommand(SaveAllAsync, () => true);
+        _closeAllCommand = new AsyncRelayCommand(CloseAllAsync, () => HasTabs);
         _nextRecentTabCommand = new RelayCommand(() => SwitchRecentOnce(forward: true), () => true);
         _previousRecentTabCommand = new RelayCommand(() => SwitchRecentOnce(forward: false), () => true);
         Tabs.CollectionChanged += OnTabsChanged;
@@ -86,6 +88,8 @@ public sealed class TabStripViewModel : ViewModelBase
     public ICommand SendSelectedCommand => _sendSelectedCommand;
 
     public ICommand SaveAllCommand => _saveAllCommand;
+
+    public ICommand CloseAllCommand => _closeAllCommand;
 
     // The menu items. A key press goes through SwitchRecent instead, because the key is held while it is repeated.
     public ICommand NextRecentTabCommand => _nextRecentTabCommand;
@@ -173,6 +177,33 @@ public sealed class TabStripViewModel : ViewModelBase
 
         RemoveTab(tab);
         return true;
+    }
+
+    // Closes every tab. One question covers all tabs with unsaved changes. Cancel closes nothing. Save closes the tabs
+    // that were saved, and a tab that could not be saved (its destination dialog was cancelled, or the save failed)
+    // stays open with its changes. Returns true when no tab is left.
+    public async Task<bool> CloseAllAsync()
+    {
+        var changed = Tabs.Where(tab => tab.IsDirty).ToList();
+        var discard = false;
+        if (changed.Count > 0)
+        {
+            var choice = await _saveChanges.AskAsync(changed.Select(tab => tab.Name).ToList(), CancellationToken.None);
+            if (choice == SaveChangesChoice.Cancel)
+            {
+                return false;
+            }
+
+            discard = choice == SaveChangesChoice.Discard;
+            if (choice == SaveChangesChoice.Save)
+            {
+                await SaveAllAsync();
+            }
+        }
+
+        // SaveAllAsync stops at the first unsaved tab that stays unsaved, so what is still changed here stays open.
+        RemoveTabs(Tabs.Where(tab => discard || !tab.IsDirty).ToList());
+        return Tabs.Count == 0;
     }
 
     // Puts a tab at a new place in the strip, as the user drags it. The selection stays on the tab that was selected,
@@ -301,12 +332,7 @@ public sealed class TabStripViewModel : ViewModelBase
     {
         var wasSelected = SelectedTab == old;
         var index = Tabs.IndexOf(old);
-        old.Cancel();
-        old.RequestSent -= OnTabRequestSent;
-        old.Linked -= OnTabLinked;
-        old.Changed -= OnTabChanged;
-        old.CloseRequested -= OnTabCloseRequested;
-        _recent.Remove(old);
+        Detach(old);
         var tab = CreateTab(definition, isLinked: true, isDirty: false);
         tab.SectionIndex = old.SectionIndex;
         ChangeTabs(() =>
@@ -321,19 +347,48 @@ public sealed class TabStripViewModel : ViewModelBase
 
     private void RemoveTab(RequestTabViewModel tab)
     {
-        tab.Cancel();
-        tab.RequestSent -= OnTabRequestSent;
-        tab.Linked -= OnTabLinked;
-        tab.Changed -= OnTabChanged;
-        tab.CloseRequested -= OnTabCloseRequested;
+        Detach(tab);
         var index = Tabs.IndexOf(tab);
-        _recent.Remove(tab);
         ChangeTabs(() =>
         {
             Tabs.Remove(tab);
             if (SelectedTab == tab)
             {
                 SelectedTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+            }
+        });
+    }
+
+    // Cancels a running send and stops listening to a tab that leaves the strip.
+    private void Detach(RequestTabViewModel tab)
+    {
+        tab.Cancel();
+        tab.RequestSent -= OnTabRequestSent;
+        tab.Linked -= OnTabLinked;
+        tab.Changed -= OnTabChanged;
+        tab.CloseRequested -= OnTabCloseRequested;
+        _recent.Remove(tab);
+    }
+
+    // Removes several tabs as one change: the selection moves once, to the first tab that stays, and is reported once.
+    private void RemoveTabs(IReadOnlyCollection<RequestTabViewModel> removed)
+    {
+        foreach (var tab in removed)
+        {
+            Detach(tab);
+        }
+
+        ChangeTabs(() =>
+        {
+            var selectedGoes = SelectedTab is { } selected && removed.Contains(selected);
+            foreach (var tab in removed)
+            {
+                Tabs.Remove(tab);
+            }
+
+            if (selectedGoes)
+            {
+                SelectedTab = Tabs.FirstOrDefault();
             }
         });
     }
@@ -455,6 +510,7 @@ public sealed class TabStripViewModel : ViewModelBase
         }
 
         RaisePropertyChanged(nameof(HasTabs));
+        _closeAllCommand.RaiseCanExecuteChanged();
         ScheduleAutosave();
     }
 

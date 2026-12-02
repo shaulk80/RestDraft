@@ -16,6 +16,7 @@
     <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding TabStrip.SaveAllCommand}" />
     <KeyBinding Gesture="Ctrl+T" Command="{Binding TabStrip.NewTabCommand}" />
     <KeyBinding Gesture="Ctrl+F4" Command="{Binding TabStrip.CloseSelectedCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+F4" Command="{Binding TabStrip.CloseAllCommand}" />
   </Window.KeyBindings>
   <Window.Styles>
     <!-- The top bar and the message line are thin, so their controls are smaller than the default. -->
@@ -70,6 +71,8 @@
         <Separator />
         <MenuItem Header="_Next request tab" Command="{Binding TabStrip.NextRecentTabCommand}" InputGesture="Ctrl+Tab" />
         <MenuItem Header="_Previous request tab" Command="{Binding TabStrip.PreviousRecentTabCommand}" InputGesture="Ctrl+Shift+Tab" />
+        <Separator />
+        <MenuItem Header="Close _all tabs" Command="{Binding TabStrip.CloseAllCommand}" InputGesture="Ctrl+Shift+F4" />
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="{Binding Secrets.MenuText, StringFormat='_{0}'}" Command="{Binding Secrets.ToggleCommand}" />

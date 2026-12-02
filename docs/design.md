@@ -173,7 +173,7 @@ Grouped by folder. Every type is a separate file.
 - **Settings:** `SettingsViewModel` and `SettingsWindow`.
 - **Editor integration:** `EditorLanguageMapper` maps body type to a language (JSON, XML, plain text). `CodeEditor` is an AvaloniaEdit editor; `SyntaxTheme` gives it the definitions in `Highlighting/*.xshd` in the colors of the theme, and only the start of a very long line is colored (`architecture.md`, Q15).
 - **Services:** `IDialogService`, `IFilePickerService`, `IClipboardService`, `ErrorMessageFormatter` (turns `Error` into user text).
-- **Keyboard shortcuts:** defined in `MainWindow` (Ctrl+Enter sends, Ctrl+S saves, Ctrl+Shift+S saves all, Ctrl+T opens a new tab, Ctrl+F4 closes one, Ctrl+Tab and Ctrl+Shift+Tab switch request tabs in recently used order). The menu items call the same commands.
+- **Keyboard shortcuts:** defined in `MainWindow` (Ctrl+Enter sends, Ctrl+S saves, Ctrl+Shift+S saves all, Ctrl+T opens a new tab, Ctrl+F4 closes one, Ctrl+Shift+F4 closes all, Ctrl+Tab and Ctrl+Shift+Tab switch request tabs in recently used order). The menu items call the same commands.
 
 ViewModels contain no Avalonia types where possible, so they can be tested with plain NUnit.
 

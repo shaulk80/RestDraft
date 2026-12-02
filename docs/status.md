@@ -9,14 +9,14 @@ Version 0.4.0 is the latest published release (2026-11-28, Windows x64 and Linux
 - Import options in the preview, for files and URLs: "Add authentication from the specification" and a folder target in an existing collection (PR 40).
 - Several folders or requests of one parent can be selected, dragged and deleted together (PR 42; read the comment on `ViewModels/TreeSelection` before changing it).
 - "Move to..." in the tree menu, and a tree of folders in the move and save dialogs (PRs 43, 44; `Views/FolderPickerTree`).
+- "Close all tabs": View menu and Ctrl+Shift+F4; one question for the tabs with unsaved changes, and a tab that cannot be saved stays open (PR 3 of `pre-release-plan.md`; `TabStripViewModel.CloseAllAsync`, `RemoveTabs`).
 - A setting, off by default, shows one collection at a time (PR 45; `ViewModels/CollectionPickerViewModel`, `ViewModels/TreeContent`). With tracking on, applying or clearing a filter switches to the collection of the active request when the result shows it there (kept by the owner's decision, 2026-12-01).
 
 All of these were tried by the owner by hand on Windows. On Linux (WSL2, virtual X display) the tree selection and the one-collection display were exercised with real mouse and keys.
 
 ## Next
 
-1. Docs reorganisation (this change), then "Duplicate" opens the copy and starts a rename, then "Close all tabs": `plan.md`, with the detail in `pre-release-plan.md`.
-2. Release 0.5.0 with `/release`; the owner pushes the tag.
+1. Release 0.5.0 with `/release`; the owner pushes the tag.
 
 ## Open
 
