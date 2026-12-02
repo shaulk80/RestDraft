@@ -1,6 +1,10 @@
 # Release notes
 
-## Unreleased
+## 0.5.0 (selecting several items, Move to, one collection at a time and import options)
+
+Work on the Collections tree and on import, plus Close all tabs. The packages are the same as in 0.4.0: `RestDraft-win-x64.zip`, `RestDraft-linux-x64.tar.gz` and `SHA256SUMS.txt`, built by GitHub Actions from the release tag. To upgrade, unzip into a new folder and copy the old `data` folder into the new program folder (or point to it with `--data-dir` or `RESTDRAFT_DATA_DIR`).
+
+### What changed
 
 - Close all tabs: View > Close all tabs, or Ctrl+Shift+F4. When no tab has unsaved changes, all tabs close. Otherwise one question names the requests with unsaved changes, with Save, Don't save and Cancel. Cancel closes nothing, Don't save closes every tab, and Save saves the changed tabs first and then closes them; a tab that is not in a collection yet asks for its folder and name as with Save all. A tab that could not be saved, because its dialog was cancelled or the save failed, stays open and is selected, and the others close. A request still being sent is cancelled.
 - Duplicate in the tree menu opens the copy in a tab and starts renaming it at once, as if you had chosen Rename: the name is selected, Enter keeps the typed name and Escape keeps the name of the copy.
@@ -16,6 +20,19 @@
 - The Save request and Move to dialogs can be resized.
 - Dropping a folder or request where it already is, also onto its own folder when it is the last one there, no longer saves anything.
 - The delete question grows with long names and then scrolls.
+
+### Not signed
+
+The executables are not code-signed. SignPath Foundation declined the application for now, because the project does not yet have enough public visibility, and the project will apply again later. See the README for the SmartScreen and Smart App Control notes (Windows), and verify every download against `SHA256SUMS.txt`. With the folder package, the program's own DLLs are unsigned files too.
+
+### Known limitations
+
+- A very long line without spaces is wrapped very slowly. This is not new. In a test a 200,000-character line took 25 seconds and a 400,000-character line more than 90 seconds, so a large minified response without spaces can freeze the response view.
+- Linux was tried only under WSL2 with a virtual display, not on a full desktop. Dragging items in the Collections tree with "Track active request" on was not tried on Linux.
+- Import from a URL was not tried against running swagger-ui-express, springdoc, FastAPI or Redoc services. The tests cover them with sample pages. On a page that offers several specifications, the base URL remembered for the page is offered whichever of them you choose.
+- A specification file with thousands of chained references is slow to read (10,000 took 77 seconds).
+- A file exported from RestDraft holds Basic auth passwords and tokens in plain text.
+- The limitations listed under 0.1.1 (Linux) and 0.1.0 still apply.
 
 ## 0.4.0 (OpenAPI import, search in the response and an app icon)
 

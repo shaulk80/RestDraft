@@ -4,7 +4,7 @@ Updated: 2026-12-02. Keep this file under 5 KB and free of history. Finished det
 
 ## Now
 
-Version 0.4.0 is the latest published release (2026-11-28, Windows x64 and Linux x64, unsigned). `main` is ahead of it; the next release is 0.5.0 (see "Next"). Everything below is merged and not released yet, and is described under "Unreleased" in `RELEASE_NOTES.md`:
+Version 0.4.0 is the latest published release (2026-11-28, Windows x64 and Linux x64, unsigned). Release 0.5.0 is being prepared on branch `release-0.5.0` (version and notes changed; see "Next"). Everything below is merged and goes into 0.5.0, and is described in its section of `RELEASE_NOTES.md`:
 
 - Import options in the preview, for files and URLs: "Add authentication from the specification" and a folder target in an existing collection (PR 40).
 - Several folders or requests of one parent can be selected, dragged and deleted together (PR 42; read the comment on `ViewModels/TreeSelection` before changing it).
@@ -17,7 +17,7 @@ All of these were tried by the owner by hand on Windows. On Linux (WSL2, virtual
 
 ## Next
 
-1. Release 0.5.0 with `/release`; the owner pushes the tag.
+1. Finish release 0.5.0 with `/release 0.5.0`: pull request, dry run, the owner pushes the tag `v0.5.0`, the owner publishes the draft, verify the assets, then record the date and hashes here.
 
 ## Open
 
