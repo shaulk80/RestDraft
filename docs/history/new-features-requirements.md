@@ -1,6 +1,6 @@
 # New features: requirements
 
-Status (2026-11-27): all questions are answered (section 7). The implementation plan is `new-features-plan.md`, which says what is implemented.
+Status (2026-12-02): done. All questions were answered (section 7), and everything is implemented and released in 0.4.0 (PRs 26, 28, 29, 31, 32, 34). The implementation plan is `new-features-plan.md`.
 
 ## 1. Requested
 

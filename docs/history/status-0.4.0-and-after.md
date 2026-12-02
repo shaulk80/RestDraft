@@ -1,6 +1,6 @@
-# RestDraft: status
+# RestDraft: status, archived copy (frozen 2026-12-02)
 
-Updated: 2026-12-01. Keep this file short and current. The old milestone log is in `history/implementation-progress-M0-M11.txt`.
+Frozen copy of the former `STATUS.md`, taken before it was cut down (it kept the per-feature checks, the Releases table and the hashes). The current state is in `../status.md`. The old milestone log is in `implementation-progress-M0-M11.txt`.
 
 ## Now
 

@@ -16,7 +16,7 @@ scripts/                      build.ps1 (+ LicenseCheck, ThirdPartyNotices, NuGe
 docs/                         design, plan, status, checklists (see "Where to look")
 ```
 
-Conventions (details in `docs/implementation-plan.md` section 1): one type per file, records for data, errors as `Result` values, async with `CancellationToken`, no reflection in tests. Build policy: nullable warnings and the analyzer rules listed in `.editorconfig` are errors; every other analyzer rule is a warning, so a new SDK cannot break the build of unchanged code. There is no `TreatWarningsAsErrors`. To make a rule fatal, list it in `.editorconfig` (never a whole category). Commit messages use Conventional Commits: `type(scope): summary`.
+Conventions (details in `docs/design.md` section 1): one type per file, records for data, errors as `Result` values, async with `CancellationToken`, no reflection in tests. Build policy: nullable warnings and the analyzer rules listed in `.editorconfig` are errors; every other analyzer rule is a warning, so a new SDK cannot break the build of unchanged code. There is no `TreatWarningsAsErrors`. To make a rule fatal, list it in `.editorconfig` (never a whole category). Commit messages use Conventional Commits: `type(scope): summary`.
 
 ## Commands
 
@@ -51,11 +51,13 @@ dotnet test RestDraft.slnx -c Release
 
 ## Where to look
 
-- `docs/STATUS.md` - current state, releases, open items. Start here to continue work, and keep it short and current.
-- `docs/ARCHITECTURE_PLAN.md` - the design and the decisions (living document).
-- `docs/implementation-plan.md` - detailed design and the milestone plan. Milestones M0 to M11 are done; sections 1 to 7, 9 and 10 still describe how the code is built.
+- `docs/status.md` - current state, open items. Start here to continue work. Keep it under 5 KB and free of history: finished detail goes to `docs/history/`.
+- `docs/plan.md` - closed work in one line each, the current work in detail. Keep it under 8 KB.
+- `docs/architecture.md` - the design and the decisions (living document).
+- `docs/design.md` - how the code is built (conventions, layers, test strategy). Sections keep the numbers of the former implementation plan.
+- `docs/history/` - finished plans, the milestone plan of M0 to M11 (`implementation-plan-milestones.md`) and the frozen status copy `status-0.4.0-and-after.md`. Nothing here is edited except a status line.
 - `docs/history/implementation-progress-M0-M11.txt` - the frozen log of milestones M0 to M11. Large (75 KB): search it, do not read it whole.
 - `docs/portability-checklist.md` - manual checks for a release (Windows, accessibility, Smart App Control, Linux).
 - `README.md` and `RELEASE_NOTES.md` - what users see. Keep them in step with the version.
 
-New work: describe it in a pull request (what, why, test plan). Update `docs/STATUS.md` at the end of a piece of work, in a few lines. Do not grow a new long log.
+New work: describe it in a pull request (what, why, test plan). Update `docs/status.md` at the end of a piece of work, in a few lines. Do not grow a new long log.
