@@ -157,7 +157,7 @@ public partial class MainWindowSmokeTests
 
     [TestCase("_File", new[] { "_New request", "_Save", "Save _all", "_Close tab", "_Import...", "Import _from URL...", "_Export...", "Se_ttings...", "E_xit" })]
     [TestCase("_Edit", new[] { "_Filter...", "Cu_t", "_Copy", "_Paste", "Select _all", "S_end", "Cancel s_end" })]
-    [TestCase("_View", new[] { "_Collections panel", "_Response panel", "Environment and _secrets bar", "_Track active request", "_Next request tab", "_Previous request tab" })]
+    [TestCase("_View", new[] { "_Collections panel", "_Response panel", "Environment and _secrets bar", "_Track active request", "_Next request tab", "_Previous request tab", "Close _all tabs" })]
     [TestCase("_Tools", new[] { "_Unlock secrets", "Manage _environments..." })]
     [TestCase("_Help", new[] { "_About" })]
     [AvaloniaTest]
@@ -177,6 +177,7 @@ public partial class MainWindowSmokeTests
     [TestCase("_Close tab", "Ctrl+F4")]
     [TestCase("_Next request tab", "Ctrl+Tab")]
     [TestCase("_Previous request tab", "Ctrl+Shift+Tab")]
+    [TestCase("Close _all tabs", "Ctrl+Shift+F4")]
     [AvaloniaTest]
     public void MenuItemsShowTheirShortcut(string header, string gesture)
     {

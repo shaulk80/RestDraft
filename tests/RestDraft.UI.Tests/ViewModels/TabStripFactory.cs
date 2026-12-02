@@ -26,6 +26,8 @@ internal static class TabStripFactory
         var prompt = A.Fake<ISaveChangesPrompt>();
         A.CallTo(() => prompt.AskAsync(A<string>._, A<CancellationToken>._))
             .Returns(Task.FromResult(choice));
+        A.CallTo(() => prompt.AskAsync(A<IReadOnlyList<string>>._, A<CancellationToken>._))
+            .Returns(Task.FromResult(choice));
         return prompt;
     }
 
