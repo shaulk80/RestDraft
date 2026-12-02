@@ -394,6 +394,31 @@ public class MainWindowViewModelTests
         Assert.That(window.Sidebar.StatusMessage, Is.EqualTo("The settings could not be saved."));
     }
 
+    // The copy is opened without taking the focus, and only then does its name become editable in the tree.
+    [Test]
+    public async Task DuplicatingOpensTheCopyInATabBeforeItsRenameStarts()
+    {
+        var copy = new RequestDefinition { Id = Guid.NewGuid(), Name = "Sign-in copy", Url = "https://example.com/signin" };
+        bool? wasEditingWhenOpened = null;
+        A.CallTo(() => _fixtures.Requests.GetAsync(copy.Id, A<CancellationToken>._))
+            .Invokes(() => wasEditingWhenOpened = _window.Sidebar.FindRequest(copy.Id)?.IsEditing)
+            .Returns(Task.FromResult(Result<RequestDefinition>.Success(copy)));
+        A.CallTo(() => _fixtures.Requests.DuplicateAsync(_fixtures.Login.Id, A<CancellationToken>._))
+            .Returns(Task.FromResult(Result<Guid>.Success(copy.Id)));
+        var users = new Folder(_fixtures.Users.Id, _fixtures.Users.Name, [], [_fixtures.Login, copy]);
+        var root = new Folder(_fixtures.Root.Id, string.Empty, [users], []);
+        await _window.Sidebar.ReloadAsync();
+        _fixtures.SetCollections([new Collection(_fixtures.Shop.Id, _fixtures.Shop.Name, root)]);
+
+        await _window.Sidebar.DuplicateAsync(_window.Sidebar.FindRequest(_fixtures.Login.Id)!);
+
+        Assert.That(_window.TabStrip.SelectedTab?.RequestId, Is.EqualTo(copy.Id));
+        Assert.That(wasEditingWhenOpened, Is.False);
+        var node = _window.Sidebar.FindRequest(copy.Id)!;
+        Assert.That(node.IsEditing, Is.True);
+        Assert.That(node.IsNamingNewRequest, Is.False);
+    }
+
     private MainWindowViewModel CreateWindow(IRequestSender sender, ISettingsService? settings = null, ISettingsDialogs? dialogs = null, IExchangeDialogs? exchange = null)
     {
         var sidebar = _fixtures.CreateSidebar();

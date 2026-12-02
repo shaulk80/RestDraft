@@ -48,6 +48,7 @@ public sealed class MainWindowViewModel : ViewModelBase
         _exportCommand = new AsyncRelayCommand(ExportAsync, () => Sidebar.HasCollections);
         Sidebar.RequestOpenRequested += OnRequestOpenRequested;
         Sidebar.RequestCreated += OnRequestCreated;
+        Sidebar.RequestDuplicated += OnRequestDuplicated;
         Sidebar.TreeChanged += OnTreeChanged;
         History.RestoreRequested += TabStrip.OpenUnsaved;
         TabStrip.RequestSent += OnTabRequestSent;
@@ -237,6 +238,14 @@ public sealed class MainWindowViewModel : ViewModelBase
     {
         await OpenRequestAsync(requestId, focusEditor: false);
         Sidebar.BeginRenameOfNew(requestId);
+    }
+
+    // Like a new request, the copy is opened first and renamed after, but with the plain rename: Enter keeps the focus in
+    // the tree, and Escape keeps the name of the copy.
+    private async void OnRequestDuplicated(Guid requestId)
+    {
+        await OpenRequestAsync(requestId, focusEditor: false);
+        Sidebar.BeginRename(requestId);
     }
 
     private async void OnTabRequestSent(object? sender, EventArgs e)
