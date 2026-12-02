@@ -118,6 +118,7 @@ This program will not transfer any information to other networked systems unless
 | Ctrl+Shift+S | Save all changed tabs. A tab that is not in a collection yet asks for a folder and a name. Cancel stops the rest |
 | Ctrl+T | Open a new tab |
 | Ctrl+F4 | Close the active tab |
+| Ctrl+Shift+F4 | Close all tabs. When some have unsaved changes, one question lists them: Save, Don't save or Cancel. A tab that cannot be saved stays open |
 | Ctrl+F | In the response body or its search panel: search the response. Anywhere else: open the filter popup of the Collections or History tab, whichever is shown, even when the bar at the top is hidden |
 | F3 / Shift+F3 | In the response body or its search panel: next / previous match. In the body with the panel closed, it opens the panel with the text searched last |
 | Enter / Shift+Enter | In the search box of the response: next / previous match |
