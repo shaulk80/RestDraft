@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The import preview has two new options, for files and URLs. "Add authentication from the specification" (on by default) sets the Auth tab of the requests that the specification secures; when it is off, new requests get no authentication and overwritten requests keep their own. When the target is an existing collection, the items go into its root, an existing folder, or a new folder in the root.
 - One collection at a time: a new setting, "Show one collection at a time" (File > Settings..., off by default). A list above the Collections tree chooses the collection, and the tree shows its folders and requests. The "..." button beside the list offers New collection, New folder, New request, Rename and Delete for it. A drop on the empty part of the tree, or above or below a top-level item, moves items to the top level of the collection; another collection is reached with Move to.... The filter searches the shown collection only. Saving, importing, creating a collection, Move to... and View > Track active request switch to the collection of what they select. The shown collection is remembered when the app is closed, and each collection keeps its open folders while the app runs.
 - The tooltips of the three buttons above the tree open above them, so they no longer cover what is under the buttons.
 - The Delete key deletes the selected items only while the tree has the keyboard focus. Before, it did so from the buttons above the tree too.
