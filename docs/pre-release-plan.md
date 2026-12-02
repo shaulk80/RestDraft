@@ -62,8 +62,8 @@ Change:
 
 - `CollectionsTreeViewModel`: a new event `RequestDuplicated(Guid)`, raised at the end of `DuplicateAsync` after the reload. A new public `BeginRename(Guid requestId)` does `Reveal(id)?.BeginRename()` (the existing `BeginRenameOfNew` is the same with the new-request flavor).
 - `MainWindowViewModel`: `OnRequestDuplicated` opens the tab with `focusEditor: false` and then calls `Sidebar.BeginRename(id)`, in that order, for the reason in the comment on `OnRequestCreated`.
-- The rename is the plain one, as from the menu or F2: Enter saves the name and the focus stays in the tree, Escape keeps the copy's name. It does not jump to the URL box, as the new-request rename does. If the owner wants the jump after all, it is one flag (`BeginRenameOfNewRequest`), so say so when trying it by hand.
-- A copy that an active filter hides gets no row, `Reveal` returns null, and no rename starts; the tab still opens. A new request behaves the same today.
+- The rename is the plain one, as from the menu or F2: Enter saves the name, Escape keeps the copy's name, and the focus is not sent to the tree explicitly (as with F2 today: after the box closes nothing has the focus). It does not jump to the URL box, as the new-request rename does. If the owner wants the jump after all, it is one flag (`BeginRenameOfNewRequest`), so say so when trying it by hand.
+- A copy that an active filter would hide stays visible, because the reload keeps the selected row (found while testing, as for a new request). A request without any row starts no rename (`Reveal` returns null); the tab still opens.
 
 Tests: a new `DuplicateRenameTests` for the tree (the pattern of `NewRequestRenameTests`, same `TreeFixtures`), and one in `MainWindowViewModelTests`:
 

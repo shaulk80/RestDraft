@@ -11,14 +11,14 @@ Updated: 2026-12-02. Closed work is one line each, the current work is in detail
 - **0.4.0 (2026-11-28, PRs 25 to 38):** license notices, app icon, new request with a rename, tracking of the active request, search in the response, OpenAPI and Swagger import from a file and from a URL. Plan: `history/new-features-requirements.md`, `history/new-features-plan.md`.
 - **Import options (PR 40, unreleased):** authentication from the specification, and a folder target in an existing collection.
 - **Tree features (PRs 42 to 45, unreleased):** selecting, dragging and deleting several items, "Move to..." with a folder tree, one collection at a time. Plan: `history/tree-features-plan.md`.
-- **Docs reorganisation (PR 1 of `pre-release-plan.md`):** `status.md`, `plan.md`, `architecture.md`, `design.md` and `history/`.
+- **Docs reorganisation (PR 47):** `status.md`, `plan.md`, `architecture.md`, `design.md` and `history/`.
 
 ## Current: before 0.5.0
 
 The detail of each task is in `pre-release-plan.md` (to move to `history/` when all three are merged).
 
-1. **Docs reorganisation** (`docs/reorganise`): this change. No code.
-2. **"Duplicate" opens the copy and starts a rename** (`feat/duplicate-rename`, PR 2): after a duplicate the copy opens in a tab and its name box is in edit mode, as after Rename. Enter keeps the typed name, Escape keeps the copy's name. Tests for the tree and the main window view model, a run in the real app off-screen, then the owner tries it by hand.
+1. ~~Docs reorganisation~~ (PR 47, merged).
+2. **"Duplicate" opens the copy and starts a rename** (`feat/duplicate-rename`, this change): after a duplicate the copy opens in a tab and its name box is in edit mode, as after Rename. Enter keeps the typed name, Escape keeps the copy's name. Tests for the tree and the main window view model, a run in the real app off-screen, then the owner tries it by hand.
 3. **"Close all tabs"** (`feat/close-all-tabs`, PR 3): View > "Close _all tabs", Ctrl+Shift+F4. With unsaved tabs one question lists their names (Save, Don't save, Cancel). A tab that cannot be saved stays open; all others close. One `RemoveTabs` call so the selection and the tracking move once. Tests in `TabStripCloseAllTests`, a run with all four answers, real keys on Linux under Xvfb.
 
 ## Next

@@ -63,6 +63,9 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     // A request was just created here. It is to be opened, and then named in the tree.
     public event Action<Guid>? RequestCreated;
 
+    // A request was just duplicated here. The copy is to be opened, and then renamed in the tree.
+    public event Action<Guid>? RequestDuplicated;
+
     // The user finished naming a new request with the keyboard, so the URL is what comes next.
     public event EventHandler? UrlFocusRequested;
 
@@ -206,6 +209,12 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
     public void BeginRenameOfNew(Guid requestId)
     {
         Reveal(requestId)?.BeginRenameOfNewRequest();
+    }
+
+    // Starts the plain rename, as from the menu or F2. A node that gets no row, such as one the filter hides, starts none.
+    public void BeginRename(Guid nodeId)
+    {
+        Reveal(nodeId)?.BeginRename();
     }
 
     // The tree shows only what the filter finds, so the open tabs are matched against all requests, not the shown ones.
@@ -419,6 +428,7 @@ public sealed class CollectionsTreeViewModel : ViewModelBase
         }
 
         await ReloadAsync(result.Value);
+        RequestDuplicated?.Invoke(result.Value);
     }
 
     // The sources share one parent and are in tree order. After the move they are selected.
