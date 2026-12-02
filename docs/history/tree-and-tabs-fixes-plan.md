@@ -1,6 +1,6 @@
 # Collections tree and request tabs: issues and fix plan
 
-Status (2026-11-24): issues 1, 3 and 4 are fixed (pull request A, merged); issues 2 and 5 are implemented on branch `feat/reorder-tabs-and-folders` (pull request B). Found by hand on version 0.3.0. The screenshots are `C:\Vibe\z_tmp\scrollbar.png` and `C:\Vibe\z_tmp\indent.png` (not in the repository).
+Status (2026-12-02): done. Issues 1, 3 and 4 were fixed in pull request A (PR 22); issues 2 and 5 in pull request B (PRs 23 and 24, `feat/reorder-tabs-and-folders`); both are released in 0.4.0. Found by hand on version 0.3.0. The screenshots are `C:\Vibe\z_tmp\scrollbar.png` and `C:\Vibe\z_tmp\indent.png` (not in the repository).
 
 ## 1. Issues
 

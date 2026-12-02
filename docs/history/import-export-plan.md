@@ -1,6 +1,6 @@
 # Import and Export: plan
 
-Status: implemented on branch `feat/import-export` (2026-11-18). All questions are answered (section 11). Deviations from this plan: settings that are the Insomnia defaults are not counted as dropped; a request, folder and collection import share one `InsomniaItemDto`; the integration tests live in `RestDraft.Infrastructure.Tests` because that project has the migration scripts.
+Status (2026-12-02): done. Implemented in PR 18 (`feat/import-export`) and released in 0.3.0; the options of the import preview came later (PR 40, `feature/import-options`). All questions are answered (section 11). Deviations from this plan: settings that are the Insomnia defaults are not counted as dropped; a request, folder and collection import share one `InsomniaItemDto`; the integration tests live in `RestDraft.Infrastructure.Tests` because that project has the migration scripts.
 
 ## 1. Goal
 

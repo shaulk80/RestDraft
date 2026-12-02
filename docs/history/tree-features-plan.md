@@ -1,6 +1,6 @@
 # Collections tree: multi-select, "Move to..." and single-collection display
 
-Status (2026-12-01): decisions agreed with the owner (section 7). PR 1 and PR 2 are merged, as is the change that made the folder picker of PR 2 and that of the save dialog a tree (D9). PR 3 is implemented on `feat/single-collection-tree` (see `STATUS.md`).
+Status (2026-12-02): done. PR 1 (#42), PR 2 (#43), the folder-picker tree (D9, #44) and PR 3 (#45) are merged; not released yet (next release: 0.5.0).
 
 ## 1. Delivery
 
